@@ -1,0 +1,20 @@
+# Project: {{ project_slug }}
+
+## Package Manager
+This project uses **uv** for dependency management. Use `uv run` to execute commands.
+
+## Common Commands
+- Run tests: `just test`
+- Run linter: `just lint`
+- Run project: `just run`
+
+## Commits
+- Do not add a `Co-Authored-By` line to commit messages.
+- Never add "Generated with Claude Code" or any similar attribution lines to commit messages or PR descriptions.
+
+## After Modifying Code
+Always run `just lint` and `just test` after making any code changes. Fix any lint errors before considering the work done.
+
+## Project Structure
+- `src/` — Main source code
+- `tests/` — Test files

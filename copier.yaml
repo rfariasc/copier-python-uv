@@ -1,0 +1,34 @@
+_subdirectory: template
+_templates_suffix: .jinja
+_exclude:
+  - "{% if not include_github_actions %}.github{% endif %}"
+
+project_name:
+  type: str
+  help: "Project name"
+  default: "My Project"
+
+project_slug:
+  type: str
+  default: "{{ project_name | lower | replace(' ', '_') | replace('-', '_') }}"
+  when: false
+
+project_description:
+  type: str
+  help: "Project description"
+  default: "Add your description here"
+
+author_name:
+  type: str
+  help: "Author name"
+  default: "Your Name"
+
+python_version:
+  type: str
+  help: "Python version"
+  default: "3.12"
+
+include_github_actions:
+  type: bool
+  help: "Include GitHub Actions CI workflow?"
+  default: false

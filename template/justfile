@@ -1,0 +1,34 @@
+set dotenv-load := true
+set shell := ["bash", "-c"]
+
+default:
+    just --list
+
+setup:
+    uv sync --dev
+    uv run pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
+
+lint:
+    uv run ruff check --fix src tests
+    uv run ruff format src tests
+
+test:
+    uv run pytest
+    uv run diff-cover coverage.xml --fail-under=90
+
+coverage-html:
+    uv run pytest --cov-report=html
+    open htmlcov/index.html
+
+check:
+    uv run pre-commit run
+
+check-all:
+    uv run pre-commit run --all-files
+    just test
+
+run:
+    uv run python src/main.py
+
+claude-fix-tests:
+    just test 2>&1 | claude -p "Fix the failing tests. Here is the test output:"

@@ -1,0 +1,47 @@
+[project]
+name = "{{ project_slug }}"
+version = "0.1.0"
+description = "{{ project_description }}"
+readme = "README.md"
+requires-python = ">={{ python_version }}"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "commitizen",
+    "diff-cover",
+    "pre-commit",
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+
+[tool.coverage.report]
+fail_under = 0
+show_missing = true
+omit = ["tests/*", "**/__init__.py"]
+
+[tool.diff_cover]
+compare_branch = "origin/main"
+fail_under = 90
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B"]
+ignore = ["E501"]
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+version_scheme = "semver"
+update_changelog_on_bump = true
+version_provider = "uv"
