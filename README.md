@@ -56,3 +56,32 @@ just setup
 ```
 
 This will install dependencies and configure pre-commit hooks.
+
+## Updating a Generated Project
+
+When this template gets updated (new features, bug fixes, improved defaults), you can pull those changes into your existing project using `copier update`. This performs a three-way merge between the old template version, the new template version, and your local changes — so your customizations are preserved.
+
+```bash
+cd my-existing-project
+copier update
+```
+
+Copier will re-ask any questions whose answers affect the merge, then apply the diff. If there are conflicts between your changes and the template update, Copier writes `.rej` files next to the affected files. Resolve them manually, then delete the `.rej` files:
+
+```bash
+# Find all rejection files
+find . -name "*.rej"
+
+# After resolving, clean up
+find . -name "*.rej" -delete
+```
+
+For this to work, the template repository must have git tags. This repo uses a [GitHub Actions workflow](.github/workflows/release.yml) to automate releases:
+
+```bash
+# Auto-detect bump type from conventional commits
+gh workflow run release.yml
+
+# Or specify explicitly
+gh workflow run release.yml -f version=minor
+```
