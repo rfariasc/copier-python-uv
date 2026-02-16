@@ -57,6 +57,32 @@ just setup
 
 This will install dependencies and configure pre-commit hooks.
 
+## Adopting for Existing Projects
+
+If you have an existing Python project that wasn't created with this template, you can still adopt it. Make sure your working tree is clean first:
+
+```bash
+cd my-existing-project
+git status  # ensure no uncommitted changes
+
+copier copy gh:your-username/copier-python-uv .
+```
+
+Copier will prompt you for the template variables and overlay the template files onto your project. Review the changes carefully:
+
+```bash
+git diff
+```
+
+Resolve any conflicts with your existing files, then commit:
+
+```bash
+git add .
+git commit -m "chore: adopt copier-python-uv template"
+```
+
+This creates a `.copier-answers.yml` file in your repo, which enables future `copier update` runs to keep your project in sync with template improvements.
+
 ## Updating a Generated Project
 
 When this template gets updated (new features, bug fixes, improved defaults), you can pull those changes into your existing project using `copier update`. This performs a three-way merge between the old template version, the new template version, and your local changes — so your customizations are preserved.
