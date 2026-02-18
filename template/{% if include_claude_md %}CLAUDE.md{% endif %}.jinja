@@ -24,14 +24,12 @@ This project uses **uv** for dependency management. Use `uv run` to execute comm
 - Run tests: `uv run pytest`
 {%- endif %}
 {%- endif %}
+{%- if include_commitizen %}
 
 ## Commits
-- Do not add a `Co-Authored-By` line to commit messages.
-- Never add "Generated with Claude Code" or any similar attribution lines to commit messages or PR descriptions.
-{% if include_commitizen -%}
 - Use conventional commits (enforced by commitizen).
 {%- endif %}
-{% if include_ruff or include_pytest %}
+{%- if include_ruff or include_pytest %}
 
 ## After Modifying Code
 {% if include_ruff and include_pytest -%}
