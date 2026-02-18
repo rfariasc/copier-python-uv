@@ -6,29 +6,41 @@ default:
 
 setup:
     uv sync --dev
+{%- if include_pre_commit %}
     uv run pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
-
+{%- endif %}
+{% if include_ruff %}
 lint:
-    uv run ruff check --fix src tests
-    uv run ruff format src tests
+    uv run ruff check --fix src{% if include_pytest %} tests{% endif %}
 
+    uv run ruff format src{% if include_pytest %} tests{% endif %}
+
+{% endif -%}
+{% if include_pytest %}
 test:
     uv run pytest
+{%- if include_diff_cover %}
     uv run diff-cover coverage.xml --fail-under=90
+{%- endif %}
 
 coverage-html:
     uv run pytest --cov-report=html
     open htmlcov/index.html
-
+{% endif -%}
+{% if include_pre_commit %}
 check:
     uv run pre-commit run
 
 check-all:
     uv run pre-commit run --all-files
+{%- if include_pytest %}
     just test
+{%- endif %}
+{% endif -%}
 
 run:
     uv run python src/main.py
-
+{% if include_claude_md and include_pytest %}
 claude-fix-tests:
     just test 2>&1 | claude -p "Fix the failing tests. Here is the test output:"
+{% endif %}

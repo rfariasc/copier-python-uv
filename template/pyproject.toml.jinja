@@ -5,16 +5,30 @@ description = "{{ project_description }}"
 readme = "README.md"
 requires-python = ">={{ python_version }}"
 dependencies = []
+{%- set has_dev_deps = include_commitizen or include_pre_commit or include_pytest or include_ruff -%}
+{% if has_dev_deps %}
 
 [dependency-groups]
 dev = [
+{%- if include_commitizen %}
     "commitizen",
+{%- endif %}
+{%- if include_pytest and include_diff_cover %}
     "diff-cover",
+{%- endif %}
+{%- if include_pre_commit %}
     "pre-commit",
+{%- endif %}
+{%- if include_pytest %}
     "pytest",
     "pytest-cov",
+{%- endif %}
+{%- if include_ruff %}
     "ruff",
+{%- endif %}
 ]
+{% endif -%}
+{% if include_pytest %}
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -28,10 +42,14 @@ source = ["src"]
 fail_under = 0
 show_missing = true
 omit = ["tests/*", "**/__init__.py"]
+{% endif -%}
+{% if include_pytest and include_diff_cover %}
 
 [tool.diff_cover]
 compare_branch = "origin/main"
 fail_under = 90
+{% endif -%}
+{% if include_ruff %}
 
 [tool.ruff]
 line-length = 100
@@ -39,9 +57,12 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B"]
 ignore = ["E501"]
+{% endif -%}
+{% if include_commitizen %}
 
 [tool.commitizen]
 name = "cz_conventional_commits"
 version_scheme = "semver"
 update_changelog_on_bump = true
 version_provider = "uv"
+{% endif %}

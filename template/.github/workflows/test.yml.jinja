@@ -15,9 +15,16 @@ jobs:
 
       - name: Install dependencies
         run: uv sync --dev
+{% if include_ruff %}
+      - name: Run linter
+        run: uv run ruff check src{% if include_pytest %} tests{% endif %}
 
+{% endif -%}
+{% if include_pytest %}
       - name: Run tests
         run: uv run pytest
-
+{% endif -%}
+{% if include_pytest and include_diff_cover %}
       - name: Enforce diff-cover
         run: uv run diff-cover coverage.xml --fail-under=90
+{% endif %}

@@ -5,13 +5,32 @@
 ## Setup
 
 ```bash
+{% if include_justfile -%}
 just setup
+{%- else -%}
+uv sync --dev
+{%- endif %}
 ```
 
 ## Development
 
 ```bash
+{% if include_justfile -%}
+{% if include_ruff -%}
 just lint    # Run linter
+{% endif -%}
+{% if include_pytest -%}
 just test    # Run tests
+{% endif -%}
 just run     # Run the project
+{%- else -%}
+{% if include_ruff -%}
+uv run ruff check --fix src    # Run linter
+uv run ruff format src         # Format code
+{% endif -%}
+{% if include_pytest -%}
+uv run pytest                  # Run tests
+{% endif -%}
+uv run python src/main.py     # Run the project
+{%- endif %}
 ```
