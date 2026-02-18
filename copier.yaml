@@ -2,6 +2,8 @@ _subdirectory: template
 _templates_suffix: .jinja
 _exclude:
   - "{% if not include_github_actions %}.github{% endif %}"
+  - "{% if not include_pytest %}pytest.ini{% endif %}"
+  - "{% if not include_pytest %}tests{% endif %}"
 
 project_name:
   type: str
@@ -27,6 +29,48 @@ python_version:
   type: str
   help: "Python version"
   default: "3.12"
+
+include_ruff:
+  type: bool
+  help: "Include Ruff linting and formatting?"
+  default: false
+
+include_pytest:
+  type: bool
+  help: "Include pytest with coverage?"
+  default: false
+
+include_diff_cover:
+  type: bool
+  help: "Include diff-cover for coverage enforcement?"
+  default: false
+  when: "{{ include_pytest }}"
+
+include_commitizen:
+  type: bool
+  help: "Include Commitizen for conventional commits?"
+  default: false
+
+include_pre_commit:
+  type: bool
+  help: "Include pre-commit hooks?"
+  default: false
+
+include_gitleaks:
+  type: bool
+  help: "Include Gitleaks secret scanning?"
+  default: false
+  when: "{{ include_pre_commit }}"
+
+include_justfile:
+  type: bool
+  help: "Include Justfile task runner?"
+  default: false
+
+include_claude_md:
+  type: bool
+  help: "Include CLAUDE.md AI instructions?"
+  default: false
 
 include_github_actions:
   type: bool

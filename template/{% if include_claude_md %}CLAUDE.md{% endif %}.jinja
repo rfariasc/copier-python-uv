@@ -1,0 +1,50 @@
+# Project: {{ project_slug }}
+
+## Package Manager
+This project uses **uv** for dependency management. Use `uv run` to execute commands.
+
+## Common Commands
+{% if include_justfile -%}
+- Run project: `just run`
+{%- if include_ruff %}
+- Run linter: `just lint`
+{%- endif %}
+{%- if include_pytest %}
+- Run tests: `just test`
+{%- endif %}
+{%- if include_pre_commit %}
+- Run checks: `just check`
+{%- endif %}
+{%- else -%}
+- Run project: `uv run python src/main.py`
+{%- if include_ruff %}
+- Run linter: `uv run ruff check --fix src{% if include_pytest %} tests{% endif %} && uv run ruff format src{% if include_pytest %} tests{% endif %}`
+{%- endif %}
+{%- if include_pytest %}
+- Run tests: `uv run pytest`
+{%- endif %}
+{%- endif %}
+
+## Commits
+- Do not add a `Co-Authored-By` line to commit messages.
+- Never add "Generated with Claude Code" or any similar attribution lines to commit messages or PR descriptions.
+{% if include_commitizen -%}
+- Use conventional commits (enforced by commitizen).
+{%- endif %}
+{% if include_ruff or include_pytest %}
+
+## After Modifying Code
+{% if include_ruff and include_pytest -%}
+Always run {% if include_justfile %}`just lint` and `just test`{% else %}`uv run ruff check --fix src tests && uv run ruff format src tests` and `uv run pytest`{% endif %} after making any code changes. Fix any lint errors before considering the work done.
+{%- elif include_ruff -%}
+Always run {% if include_justfile %}`just lint`{% else %}`uv run ruff check --fix src && uv run ruff format src`{% endif %} after making any code changes. Fix any lint errors before considering the work done.
+{%- elif include_pytest -%}
+Always run {% if include_justfile %}`just test`{% else %}`uv run pytest`{% endif %} after making any code changes.
+{%- endif %}
+{%- endif %}
+
+## Project Structure
+- `src/` — Main source code
+{%- if include_pytest %}
+- `tests/` — Test files
+{%- endif %}
