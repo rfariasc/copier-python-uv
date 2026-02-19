@@ -5,13 +5,15 @@ A [Copier](https://copier.readthedocs.io/) template for Python projects using **
 ## Features
 
 - **uv** for dependency management
-- **Ruff** for linting and formatting
-- **pytest** + **pytest-cov** + **diff-cover** for testing
-- **Pre-commit** hooks (ruff, gitleaks, commitizen, pytest+diff-cover on pre-push)
-- **Commitizen** for conventional commits
-- **Justfile** with common development targets
-- **CLAUDE.md** for AI-assisted development
-- Optional **GitHub Actions** CI workflow
+- **Ruff** for linting and formatting (optional)
+- **pytest** + **pytest-cov** for testing (optional)
+- **diff-cover** for coverage enforcement (optional, requires pytest)
+- **Pre-commit** hooks (optional)
+- **Gitleaks** secret scanning (optional, requires pre-commit)
+- **Commitizen** for conventional commits (optional)
+- **Justfile** with common development targets (optional)
+- **CLAUDE.md** for AI-assisted development (optional)
+- **GitHub Actions** CI workflow (optional)
 
 ## Usage
 
@@ -39,8 +41,15 @@ copier copy gh:your-username/copier-python-uv my-new-project
 |---|---|---|---|
 | `project_name` | str | My Project | Human-readable project name |
 | `project_description` | str | Add your description here | Short project description |
-| `author_name` | str | Your Name | Author name |
 | `python_version` | str | 3.12 | Python version |
+| `include_ruff` | bool | false | Include Ruff linting and formatting |
+| `include_pytest` | bool | false | Include pytest with coverage |
+| `include_diff_cover` | bool | false | Include diff-cover for coverage enforcement (requires `include_pytest`) |
+| `include_commitizen` | bool | false | Include Commitizen for conventional commits |
+| `include_pre_commit` | bool | false | Include pre-commit hooks |
+| `include_gitleaks` | bool | false | Include Gitleaks secret scanning (requires `include_pre_commit`) |
+| `include_justfile` | bool | false | Include Justfile task runner |
+| `include_claude_md` | bool | false | Include CLAUDE.md AI instructions |
 | `include_github_actions` | bool | false | Include GitHub Actions CI workflow |
 
 `project_slug` is automatically derived from `project_name` (lowercased, spaces/hyphens replaced with underscores).
@@ -55,7 +64,7 @@ git init
 just setup
 ```
 
-This will install dependencies and configure pre-commit hooks.
+This will install dependencies and configure pre-commit hooks (if enabled).
 
 ## Adopting for Existing Projects
 
