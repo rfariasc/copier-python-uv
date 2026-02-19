@@ -20,11 +20,6 @@ project_description:
   help: "Project description"
   default: "Add your description here"
 
-author_name:
-  type: str
-  help: "Author name"
-  default: "Your Name"
-
 python_version:
   type: str
   help: "Python version"
