@@ -11,10 +11,8 @@ setup:
 {%- endif %}
 {% if include_ruff %}
 lint:
-    uv run ruff check --fix src{% if include_pytest %} tests{% endif %}
-
-    uv run ruff format src{% if include_pytest %} tests{% endif %}
-
+    uv run ruff check --fix .
+    uv run ruff format .
 {% endif -%}
 {% if include_pytest %}
 test:
@@ -42,5 +40,9 @@ run:
     uv run python src/main.py
 {% if include_claude_md and include_pytest %}
 claude-fix-tests:
-    just test 2>&1 | claude -p "Fix the failing tests. Here is the test output:"
+    just test | claude -p \
+        "Create a plan on how to fix the failing tests" \
+        --permission-mode plan \
+        --output-format json > claude_output.json
+    claude --continue
 {% endif %}

@@ -3,11 +3,13 @@ repos:
     rev: v6.0.0
     hooks:
       - id: no-commit-to-branch
+        args: [--branch, main, --branch, master]
       - id: check-yaml
       - id: check-toml
       - id: end-of-file-fixer
       - id: trailing-whitespace
       - id: check-added-large-files
+        args: ['--maxkb=5000']
       - id: debug-statements
 {% if include_gitleaks %}
   - repo: https://github.com/gitleaks/gitleaks
@@ -15,19 +17,20 @@ repos:
     hooks:
       - id: gitleaks
 {% endif -%}
-{% if include_ruff or (include_pytest and include_diff_cover) or include_commitizen %}
+{% if include_ruff or include_pytest or include_commitizen %}
   - repo: local
     hooks:
 {%- if include_ruff %}
       - id: ruff
         name: ruff
-        entry: uv run ruff check --fix
+        entry: uv run ruff check --force-exclude
         language: system
         types: [python]
+        args: [--fix]
 
       - id: ruff-format
         name: ruff-format
-        entry: uv run ruff format
+        entry: uv run ruff format --force-exclude
         language: system
         types: [python]
 {%- endif %}
@@ -39,6 +42,16 @@ repos:
         language: system
         always_run: true
         pass_filenames: false
+        stages: [pre-push]
+{%- endif %}
+{%- if include_pytest and not include_diff_cover %}
+
+      - id: pytest
+        name: pytest
+        entry: uv run pytest
+        language: system
+        pass_filenames: false
+        always_run: true
         stages: [pre-push]
 {%- endif %}
 {%- if include_commitizen %}
