@@ -12,8 +12,8 @@ project_name:
 
 project_slug:
   type: str
+  help: "Project slug (used as package name)"
   default: "{{ project_name | lower | replace(' ', '_') | replace('-', '_') }}"
-  when: false
 
 project_description:
   type: str
