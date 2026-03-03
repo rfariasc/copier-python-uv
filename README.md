@@ -20,7 +20,13 @@ A [Copier](https://copier.readthedocs.io/) template for Python projects using **
 Install copier if you haven't already:
 
 ```bash
-pipx install copier
+brew install copier
+```
+
+Or with uv:
+
+```bash
+uv tool install copier
 ```
 
 Generate a new project:
