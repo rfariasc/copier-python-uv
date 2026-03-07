@@ -21,6 +21,9 @@ test:
     uv run diff-cover coverage.xml --fail-under=90
 {%- endif %}
 
+test-fast:
+    uv run pytest --no-cov{% if include_pytest_xdist %} -n auto{% endif %}
+
 coverage-html:
     uv run pytest --cov-report=html
     open htmlcov/index.html

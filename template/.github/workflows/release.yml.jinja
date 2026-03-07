@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version bump type (auto detects from commits)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: {% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}
+
+      - uses: astral-sh/setup-uv@v4
+
+      - name: Configure git
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+      - name: Bump version
+        id: bump
+        env:
+          VERSION_BUMP: {% raw %}${{ inputs.version }}{% endraw %}
+        run: |
+          if [ "$VERSION_BUMP" = "auto" ]; then
+            uvx commitizen bump --yes || { echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; }
+          else
+            uvx commitizen bump --increment "$VERSION_BUMP" --yes
+          fi
+          echo "version=$(uvx commitizen version --project)" >> "$GITHUB_OUTPUT"
+
+      - name: Push tag
+        if: {% raw %}${{ steps.bump.outputs.skip != 'true' }}{% endraw %}
+        run: |
+          git push
+          git push --tags
+
+      - name: Create GitHub Release
+        if: {% raw %}${{ steps.bump.outputs.skip != 'true' }}{% endraw %}
+        env:
+          GH_TOKEN: {% raw %}${{ secrets.GITHUB_TOKEN }}{% endraw %}
+        run: |
+          gh release create "v{% raw %}${{ steps.bump.outputs.version }}{% endraw %}" \
+            --generate-notes \
+            --title "v{% raw %}${{ steps.bump.outputs.version }}{% endraw %}"

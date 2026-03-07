@@ -2,7 +2,7 @@ _subdirectory: template
 _templates_suffix: .jinja
 _exclude:
   - "{% if not include_github_actions %}.github{% endif %}"
-  - "{% if not include_pytest %}pytest.ini{% endif %}"
+  - "{% if not include_commitizen %}release.yml{% endif %}"
   - "{% if not include_pytest %}tests{% endif %}"
 
 project_name:
@@ -38,6 +38,12 @@ include_pytest:
 include_diff_cover:
   type: bool
   help: "Include diff-cover for coverage enforcement?"
+  default: false
+  when: "{{ include_pytest }}"
+
+include_pytest_xdist:
+  type: bool
+  help: "Include pytest-xdist for parallel test execution?"
   default: false
   when: "{{ include_pytest }}"
 
