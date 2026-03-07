@@ -1,3 +1,7 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "{{ project_slug }}"
 version = "0.1.0"
@@ -23,6 +27,9 @@ dev = [
     "pytest",
     "pytest-cov",
 {%- endif %}
+{%- if include_pytest and include_pytest_xdist %}
+    "pytest-xdist",
+{%- endif %}
 {%- if include_ruff %}
     "ruff",
 {%- endif %}
@@ -33,6 +40,7 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+addopts = "--cov=src --cov-report=xml --cov-report=term"
 
 [tool.coverage.run]
 branch = true
