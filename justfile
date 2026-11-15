@@ -3,6 +3,15 @@ set shell := ["bash", "-c"]
 default:
     @just --list
 
+# Hooks cannot ship with a clone, so this is the one step each checkout needs.
+# Install the commit, commit-msg and pre-push hooks
+setup:
+    uvx pre-commit install
+
+# Render every option set and lint, format-check and parse the output (seconds)
+check-render:
+    scripts/check-render.sh
+
 # Bugs live in the generated output, not in the template source: this generates three
 # projects from the working tree (every option on, only the justfile, every option off)
 # into a temp dir and runs each one's own gate there, first commit and release included.
@@ -60,11 +69,47 @@ test-template:
     done
     echo "template OK ($root)"
 
+# Refuses on a dirty tracked tree, so the checks test exactly what gets committed and the
+# commit holds only the two configs. test-template doubles as the proof: a generated
+# project's own `just upgrade` must then find nothing left to bump.
+# Upgrade this repo's hooks and the hook revs the template ships, check, commit the bumps
+upgrade:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "upgrade: commit or stash your changes first (it commits only on a clean tree)" >&2
+        git status --short --untracked-files=no >&2
+        exit 1
+    fi
+    files=(.pre-commit-config.yaml template/*pre-commit-config.yaml*.jinja)
+    uvx pre-commit autoupdate >/dev/null
+    own=$(git diff -- .pre-commit-config.yaml | awk '/repo:/{repo=$NF} /^-[[:space:]]+rev:/{old=$NF} /^\+[[:space:]]+rev:/{print "- " repo " " old " -> " $NF " (repo hook)"}')
+    shipped=$(scripts/upgrade-template-hooks.sh)
+    if git diff --quiet -- "${files[@]}"; then
+        echo "upgrade: already up to date, nothing to commit"
+        exit 0
+    fi
+    printf '%s\n' "$own" "$shipped" | grep .
+    just check-render
+    just test-template
+    # --no-verify: the checks have just passed, and a bump commit belongs on main.
+    git commit -q --no-verify -m "chore(deps): upgrade pre-commit hooks" \
+        -m "$(printf '%s\n' "$own" "$shipped" | grep .)" -- "${files[@]}"
+    git log --stat --oneline -1
+
 # Refuses on a dirty tree: `cz bump` commits and would sweep uncommitted work in.
 # Bump the template version from the commits (or by increment), tag it, push if there is a remote
-release increment="": test-template
+release increment="": _hooks-installed test-template
     @git diff --quiet && git diff --cached --quiet \
         || { echo "release refused: uncommitted changes would be swept into the bump commit" >&2; exit 1; }
     uvx --from commitizen cz bump --yes --no-verify {{ if increment != "" { "--increment " + increment } else { "" } }}
     @git remote | grep -q . && git push --no-verify && git push --tags --no-verify \
         || echo "no remote configured: push the tag later"
+
+# A release from a clone without hooks would skip every check made at commit time.
+_hooks-installed:
+    #!/usr/bin/env bash
+    for h in pre-commit commit-msg pre-push; do
+        grep -q pre-commit "$(git rev-parse --git-path hooks/$h)" 2>/dev/null \
+            || { echo "release refused: the $h hook is not installed, run 'just setup'" >&2; exit 1; }
+    done

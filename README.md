@@ -149,7 +149,21 @@ For this to work, the template repository must have git tags: see *Releasing* be
 
 ## Developing the template
 
-Linting the template source proves nothing: bugs live in the *generated output*.
+Run `just setup` once per clone: it installs the hooks, and `just release` refuses
+without them.
+
+Bugs live in the *generated output*, so the checks run on renders, at two speeds:
+
+| When | Check | What it does |
+|---|---|---|
+| commit | `just check-render` | renders every option on, every option off and each option off alone, then runs ruff (lint and format), justfile parsing, YAML/TOML parsing and the newline and whitespace fixers on the output; seconds |
+| push | `just test-template` | the full run below; minutes |
+
+`just upgrade` bumps this repo's hooks and the hook revs the template ships (the only
+versions it pins; generated dependencies are unpinned), runs both checks, and commits
+just the two configs with every bump listed. Run it on a clean tree.
+
+Both hooks fire only when `template/`, `copier.yaml` or their own scripts changed.
 
 ```bash
 just test-template
