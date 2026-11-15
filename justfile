@@ -3,6 +3,15 @@ set shell := ["bash", "-c"]
 default:
     @just --list
 
+# Hooks cannot ship with a clone, so this is the one step each checkout needs.
+# Install the commit, commit-msg and pre-push hooks
+setup:
+    uvx pre-commit install
+
+# Render every option set and lint, format-check and parse the output (seconds)
+check-render:
+    scripts/check-render.sh
+
 # Bugs live in the generated output, not in the template source: this generates three
 # projects from the working tree (every option on, only the justfile, every option off)
 # into a temp dir and runs each one's own gate there, first commit and release included.
@@ -62,9 +71,17 @@ test-template:
 
 # Refuses on a dirty tree: `cz bump` commits and would sweep uncommitted work in.
 # Bump the template version from the commits (or by increment), tag it, push if there is a remote
-release increment="": test-template
+release increment="": _hooks-installed test-template
     @git diff --quiet && git diff --cached --quiet \
         || { echo "release refused: uncommitted changes would be swept into the bump commit" >&2; exit 1; }
     uvx --from commitizen cz bump --yes --no-verify {{ if increment != "" { "--increment " + increment } else { "" } }}
     @git remote | grep -q . && git push --no-verify && git push --tags --no-verify \
         || echo "no remote configured: push the tag later"
+
+# A release from a clone without hooks would skip every check made at commit time.
+_hooks-installed:
+    #!/usr/bin/env bash
+    for h in pre-commit commit-msg pre-push; do
+        grep -q pre-commit "$(git rev-parse --git-path hooks/$h)" 2>/dev/null \
+            || { echo "release refused: the $h hook is not installed, run 'just setup'" >&2; exit 1; }
+    done
