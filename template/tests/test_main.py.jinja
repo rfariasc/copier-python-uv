@@ -1,0 +1,8 @@
+import pytest
+
+from {{ project_slug }}.main import main
+
+
+def test_main_greets(capsys: pytest.CaptureFixture[str]) -> None:
+    main()
+    assert "{{ project_slug }}" in capsys.readouterr().out

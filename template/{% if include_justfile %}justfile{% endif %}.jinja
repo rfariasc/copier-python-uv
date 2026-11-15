@@ -2,7 +2,7 @@ set dotenv-load := true
 set shell := ["bash", "-c"]
 
 default:
-    just --list
+    @just --list
 
 setup:
     uv sync --dev
@@ -14,11 +14,15 @@ lint:
     uv run ruff check --fix .
     uv run ruff format .
 {% endif -%}
+{% if include_mypy %}
+typecheck:
+    uv run mypy
+{% endif -%}
 {% if include_pytest %}
 test:
     uv run pytest
 {%- if include_diff_cover %}
-    uv run diff-cover coverage.xml --fail-under=90
+    uv run diff-cover coverage.xml --compare-branch "$(git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo HEAD)" --fail-under=90
 {%- endif %}
 
 test-fast:
@@ -34,18 +38,16 @@ check:
 
 check-all:
     uv run pre-commit run --all-files
+{%- if include_mypy %}
+    just typecheck
+{%- endif %}
 {%- if include_pytest %}
     just test
 {%- endif %}
 {% endif -%}
 
 run:
-    uv run python src/main.py
-{% if include_claude_md and include_pytest %}
-claude-fix-tests:
-    just test | claude -p \
-        "Create a plan on how to fix the failing tests" \
-        --permission-mode plan \
-        --output-format json > claude_output.json
-    claude --continue
-{% endif %}
+    uv run python -m {{ project_slug }}.main
+
+clean:
+    rm -rf .pytest_cache .ruff_cache .mypy_cache htmlcov coverage.xml .coverage

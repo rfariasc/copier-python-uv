@@ -4,16 +4,21 @@ A [Copier](https://copier.readthedocs.io/) template for Python projects using **
 
 ## Features
 
+Every option below defaults to **on** — accepting the defaults gives you the full
+quality-gate stack. Answer `n` to anything you don't want.
+
 - **uv** for dependency management
-- **Ruff** for linting and formatting (optional)
-- **pytest** + **pytest-cov** for testing (optional)
-- **diff-cover** for coverage enforcement (optional, requires pytest)
-- **Pre-commit** hooks (optional)
-- **Gitleaks** secret scanning (optional, requires pre-commit)
-- **Commitizen** for conventional commits (optional)
-- **Justfile** with common development targets (optional)
-- **CLAUDE.md** for AI-assisted development (optional)
-- **GitHub Actions** CI workflow (optional)
+- **Ruff** for linting and formatting
+- **mypy** `--strict` for type checking
+- **pytest** + **pytest-cov** for testing
+- **diff-cover** for coverage enforcement (requires pytest)
+- **Pre-commit** hooks, split across the `pre-commit`, `commit-msg` and `pre-push` stages
+- **Gitleaks** secret scanning, staged files on commit and full history on push (requires pre-commit)
+- **Commitizen** for conventional commits
+- **Justfile** with common development targets
+- **GitHub Actions** CI workflow
+
+Generated projects use a `src/<project_slug>/` package layout.
 
 ## Usage
 
@@ -32,13 +37,13 @@ uv tool install copier
 Generate a new project:
 
 ```bash
-copier copy /path/to/copier-python-uv my-new-project
+copier copy gh:rfariasc/copier-python-uv my-new-project
 ```
 
-Or from a git remote:
+Or from a local checkout:
 
 ```bash
-copier copy gh:your-username/copier-python-uv my-new-project
+copier copy /path/to/copier-python-uv my-new-project
 ```
 
 ## Template Variables
@@ -48,15 +53,16 @@ copier copy gh:your-username/copier-python-uv my-new-project
 | `project_name` | str | My Project | Human-readable project name |
 | `project_description` | str | Add your description here | Short project description |
 | `python_version` | str | 3.12 | Python version |
-| `include_ruff` | bool | false | Include Ruff linting and formatting |
-| `include_pytest` | bool | false | Include pytest with coverage |
-| `include_diff_cover` | bool | false | Include diff-cover for coverage enforcement (requires `include_pytest`) |
-| `include_commitizen` | bool | false | Include Commitizen for conventional commits |
-| `include_pre_commit` | bool | false | Include pre-commit hooks |
-| `include_gitleaks` | bool | false | Include Gitleaks secret scanning (requires `include_pre_commit`) |
-| `include_justfile` | bool | false | Include Justfile task runner |
-| `include_claude_md` | bool | false | Include CLAUDE.md AI instructions |
-| `include_github_actions` | bool | false | Include GitHub Actions CI workflow |
+| `include_ruff` | bool | true | Include Ruff linting and formatting |
+| `include_mypy` | bool | true | Include mypy `--strict` type checking |
+| `include_pytest` | bool | true | Include pytest with coverage |
+| `include_diff_cover` | bool | true | Include diff-cover for coverage enforcement (requires `include_pytest`) |
+| `include_pytest_xdist` | bool | true | Include pytest-xdist for parallel test runs (requires `include_pytest`) |
+| `include_commitizen` | bool | true | Include Commitizen for conventional commits |
+| `include_pre_commit` | bool | true | Include pre-commit hooks |
+| `include_gitleaks` | bool | true | Include Gitleaks secret scanning (requires `include_pre_commit`) |
+| `include_justfile` | bool | true | Include Justfile task runner |
+| `include_github_actions` | bool | true | Include GitHub Actions CI workflow |
 
 `project_slug` is automatically derived from `project_name` (lowercased, spaces/hyphens replaced with underscores).
 
@@ -72,6 +78,16 @@ just setup
 
 This will install dependencies and configure pre-commit hooks (if enabled).
 
+The `no-commit-to-branch` hook guards `main`, so the scaffold commit needs a branch:
+
+```bash
+git checkout -b chore/scaffold
+git add -A
+git commit -m "chore: scaffold project"
+```
+
+(Or `git commit --no-verify` if you'd rather commit straight to `main`.)
+
 ## Adopting for Existing Projects
 
 If you have an existing Python project that wasn't created with this template, you can still adopt it. Make sure your working tree is clean first:
@@ -80,7 +96,7 @@ If you have an existing Python project that wasn't created with this template, y
 cd my-existing-project
 git status  # ensure no uncommitted changes
 
-copier copy gh:your-username/copier-python-uv .
+copier copy gh:rfariasc/copier-python-uv .
 ```
 
 Copier will prompt you for the template variables and overlay the template files onto your project. Review the changes carefully:

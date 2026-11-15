@@ -11,26 +11,35 @@ just setup
 uv sync --dev
 {%- endif %}
 ```
-
+{% if include_pre_commit %}
+The `no-commit-to-branch` hook guards `main`, so make your first commit on a branch
+(or pass `--no-verify` for the initial scaffold commit).
+{% endif %}
 ## Development
 
 ```bash
 {% if include_justfile -%}
 {% if include_ruff -%}
-just lint    # Run linter
+just lint         # Run linter
+{% endif -%}
+{% if include_mypy -%}
+just typecheck    # Type check
 {% endif -%}
 {% if include_pytest -%}
-just test    # Run tests
+just test         # Run tests
 {% endif -%}
-just run     # Run the project
+just run          # Run the project
 {%- else -%}
 {% if include_ruff -%}
-uv run ruff check --fix src    # Run linter
-uv run ruff format src         # Format code
+uv run ruff check --fix src tests    # Run linter
+uv run ruff format src tests         # Format code
+{% endif -%}
+{% if include_mypy -%}
+uv run mypy                          # Type check
 {% endif -%}
 {% if include_pytest -%}
-uv run pytest                  # Run tests
+uv run pytest                        # Run tests
 {% endif -%}
-uv run python src/main.py     # Run the project
+uv run python -m {{ project_slug }}.main    # Run the project
 {%- endif %}
 ```

@@ -1,0 +1,86 @@
+name: Template
+
+# Generates a project from this template and runs it. Linting the template
+# source is not enough — every defect this suite exists to catch (hatchling
+# packaging, hook stages, trailing newlines, diff-cover's compare branch) is
+# only observable in the generated output.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  generate:
+    name: generate (${{ matrix.leg }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - leg: defaults
+            args: ""
+          - leg: minimal
+            args: >-
+              -d include_ruff=false -d include_mypy=false
+              -d include_pytest=false -d include_diff_cover=false
+              -d include_pytest_xdist=false -d include_commitizen=false
+              -d include_pre_commit=false -d include_gitleaks=false
+              -d include_justfile=false -d include_github_actions=false
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v4
+
+      - name: Install copier
+        run: uv tool install copier
+
+      # --vcs-ref=HEAD is required: without it copier generates from the latest
+      # tag, so CI would test the last release instead of this change.
+      - name: Generate project
+        run: |
+          copier copy --trust --defaults --vcs-ref=HEAD \
+            -d project_name="Demo App" ${{ matrix.args }} . /tmp/out
+
+      - name: Initialise git on a branch
+        working-directory: /tmp/out
+        run: |
+          git init -q
+          git config user.email ci@example.com
+          git config user.name CI
+          git checkout -q -b ci/scaffold
+          git add -A
+
+      - name: uv sync
+        working-directory: /tmp/out
+        run: uv sync --dev
+
+      - name: Hooks pass and rewrite nothing
+        if: matrix.leg == 'defaults'
+        working-directory: /tmp/out
+        run: |
+          uv run pre-commit run --all-files
+          git diff --exit-code
+
+      - name: pytest
+        if: matrix.leg == 'defaults'
+        working-directory: /tmp/out
+        run: uv run pytest
+
+      - name: mypy
+        if: matrix.leg == 'defaults'
+        working-directory: /tmp/out
+        run: uv run mypy
+
+      # The generated repo has no remote, so this also proves diff-cover falls
+      # back to HEAD instead of dying on a missing origin/main.
+      - name: Commit, then run the pre-push stage
+        if: matrix.leg == 'defaults'
+        working-directory: /tmp/out
+        run: |
+          git add -A
+          git commit -qm "feat: scaffold project"
+          uv run pre-commit run --hook-stage pre-push --all-files
