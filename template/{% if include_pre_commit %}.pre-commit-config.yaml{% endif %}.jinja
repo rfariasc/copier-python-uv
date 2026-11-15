@@ -1,3 +1,6 @@
+# A plain `pre-commit install` sets up all three stages.
+default_install_hook_types: [pre-commit, commit-msg, pre-push]
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
@@ -14,7 +17,9 @@ repos:
       - id: debug-statements
 {% if include_gitleaks %}
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.1
+    # What `pre-commit autoupdate` resolves to (the newest tag on gitleaks' main branch;
+    # v8.30.1 is not on it), so a project's first `just upgrade` does not flip it back.
+    rev: v8.30.0
     hooks:
       - id: gitleaks
         stages: [pre-commit]
@@ -57,7 +62,11 @@ repos:
 
       - id: pytest-diff-cover
         name: pytest-diff-cover
-        entry: bash -c 'uv run pytest && uv run diff-cover coverage.xml --compare-branch "$(git rev-parse --verify -q origin/main >/dev/null && echo origin/main || echo HEAD)" --fail-under=90'
+        # diff-cover needs origin/main as its baseline; until the first push it is skipped.
+        entry: >-
+          bash -c 'uv run pytest && if git rev-parse --verify --quiet origin/main >/dev/null;
+          then uv run diff-cover coverage.xml --compare-branch origin/main --fail-under=90;
+          else echo "diff-cover skipped: no origin/main yet"; fi'
         language: system
         always_run: true
         pass_filenames: false

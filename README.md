@@ -15,10 +15,22 @@ quality-gate stack. Answer `n` to anything you don't want.
 - **Pre-commit** hooks, split across the `pre-commit`, `commit-msg` and `pre-push` stages
 - **Gitleaks** secret scanning, staged files on commit and full history on push (requires pre-commit)
 - **Commitizen** for conventional commits
-- **Justfile** with common development targets
-- **GitHub Actions** CI workflow
+- **Justfile** with common development targets, plus `upgrade`, `outdated` and `release`
+- An autouse **test-isolation fixture** in `tests/conftest.py`
 
-Generated projects use a `src/<project_slug>/` package layout.
+Generated projects use a `src/<project_slug>/` package layout and default to the newest
+stable Python. Quality gates run locally on `pre-push`, not in CI: there are no GitHub
+Actions.
+
+### Day-to-day recipes in a generated project
+
+| Recipe | What it does |
+|---|---|
+| `just check` / `just check-all` | the hooks on staged files / every hook on every file, then types and tests |
+| `just test` | pytest, then diff-cover at 90% on changed lines against `origin/main` (skipped with a note until the first push) |
+| `just upgrade` | on a clean tracked tree only: upgrades dependencies and hooks, runs `check-all`, and commits **only** `uv.lock` and `.pre-commit-config.yaml`, every bump listed in the message |
+| `just outdated` | lists direct dependencies with newer releases; never fails |
+| `just release [patch\|minor\|major]` | on a clean tree: `cz bump` from the conventional commits, a `v`-prefixed tag, and a push when a remote exists |
 
 ## Usage
 
@@ -52,7 +64,7 @@ copier copy /path/to/copier-python-uv my-new-project
 |---|---|---|---|
 | `project_name` | str | My Project | Human-readable project name |
 | `project_description` | str | Add your description here | Short project description |
-| `python_version` | str | 3.12 | Python version |
+| `python_version` | str | 3.15 | Python version (newest stable) |
 | `include_ruff` | bool | true | Include Ruff linting and formatting |
 | `include_mypy` | bool | true | Include mypy `--strict` type checking |
 | `include_pytest` | bool | true | Include pytest with coverage |
@@ -62,7 +74,6 @@ copier copy /path/to/copier-python-uv my-new-project
 | `include_pre_commit` | bool | true | Include pre-commit hooks |
 | `include_gitleaks` | bool | true | Include Gitleaks secret scanning (requires `include_pre_commit`) |
 | `include_justfile` | bool | true | Include Justfile task runner |
-| `include_github_actions` | bool | true | Include GitHub Actions CI workflow |
 
 `project_slug` is automatically derived from `project_name` (lowercased, spaces/hyphens replaced with underscores).
 
@@ -133,12 +144,36 @@ find . -name "*.rej"
 find . -name "*.rej" -delete
 ```
 
-For this to work, the template repository must have git tags. This repo uses a [GitHub Actions workflow](.github/workflows/release.yml) to automate releases:
+For this to work, the template repository must have git tags: see *Releasing* below.
+
+## Developing the template
+
+Linting the template source proves nothing: bugs live in the *generated output*.
 
 ```bash
-# Auto-detect bump type from conventional commits
-gh workflow run release.yml
-
-# Or specify explicitly
-gh workflow run release.yml -f version=minor
+just test-template
 ```
+
+generates three projects from the working tree (every option on, only the justfile,
+every option off) into a temp dir and runs each one's own gate: `check-all` on `main`,
+the first commit through every hook, the pre-push stage, `release`, `upgrade` (which
+must find nothing to bump in a fresh project) and `outdated`. Any change to `template/`
+or `copier.yaml` must keep it green. To poke at a render by hand, generate with
+`--vcs-ref=HEAD`: without it Copier uses the latest tag, not your working changes.
+
+**Jinja whitespace.** Generated files must end with exactly one newline, or
+`end-of-file-fixer` rewrites them on the consumer's first commit. Use the attach style
+(`{%- if ... %}` / `{%- endif %}` with a blank line inside the block) rather than a bare
+`{% if %}` on its own line, and never end a template with a conditional block that can
+render empty. A just recipe's own `{{ ... }}` must be escaped as
+`{{ '{{' }} ... {{ '}}' }}`, since Copier renders the justfile with Jinja first.
+
+## Releasing
+
+```bash
+just release            # bump from the conventional commits
+just release minor      # or name the increment
+```
+
+runs `test-template` first, then `cz bump` (tag `v<version>`), and pushes when a remote
+exists.

@@ -1,8 +1,6 @@
 _subdirectory: template
 _templates_suffix: .jinja
 _exclude:
-  - "{% if not include_github_actions %}.github{% endif %}"
-  - "{% if not include_commitizen %}release.yml{% endif %}"
   - "{% if not include_pytest %}tests{% endif %}"
 
 project_name:
@@ -22,8 +20,8 @@ project_description:
 
 python_version:
   type: str
-  help: "Python version"
-  default: "3.12"
+  help: "Python version (newest stable by default)"
+  default: "3.15"
 
 include_ruff:
   type: bool
@@ -71,9 +69,4 @@ include_gitleaks:
 include_justfile:
   type: bool
   help: "Include Justfile task runner?"
-  default: true
-
-include_github_actions:
-  type: bool
-  help: "Include GitHub Actions CI workflow?"
   default: true

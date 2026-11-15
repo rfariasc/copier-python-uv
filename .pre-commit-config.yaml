@@ -19,6 +19,6 @@ repos:
     hooks:
       - id: commitizen
         name: commitizen
-        entry: pipx run commitizen check --commit-msg-file
+        entry: uvx --from commitizen cz check --commit-msg-file
         language: system
         stages: [commit-msg]

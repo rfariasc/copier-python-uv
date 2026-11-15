@@ -53,9 +53,11 @@ branch = true
 source = ["src"]
 
 [tool.coverage.report]
+# 0 on purpose: the coverage gate is diff-cover on changed lines (see the justfile).
 fail_under = 0
 show_missing = true
 omit = ["tests/*", "**/__init__.py"]
+exclude_also = ["if __name__ == .__main__.:"]
 {%- endif %}
 {%- if include_ruff %}
 
@@ -66,7 +68,10 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
-ignore = ["E501"]
+# One reason per ignore, so a later reader can tell which are still needed.
+ignore = [
+    "E501", # line length: ruff format owns it
+]
 {%- endif %}
 {%- if include_mypy %}
 
@@ -74,7 +79,12 @@ ignore = ["E501"]
 python_version = "{{ python_version }}"
 strict = true
 mypy_path = "src"
-packages = ["{{ project_slug }}"]
+{%- if include_pytest %}
+# Tests too: a mistyped fixture or helper is a bug in the gate itself.
+files = ["src", "tests"]
+{%- else %}
+files = ["src"]
+{%- endif %}
 {%- endif %}
 {%- if include_commitizen %}
 
@@ -83,4 +93,5 @@ name = "cz_conventional_commits"
 version_scheme = "semver"
 update_changelog_on_bump = true
 version_provider = "uv"
+tag_format = "v$version"
 {%- endif %}
