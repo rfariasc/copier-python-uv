@@ -54,6 +54,10 @@ test-template:
         uv sync -q
         uv run python -m my_project.main
     )
+    for d in on just-only off; do                       # what `copier update` needs
+        grep -q '^_commit: ' "$root/$d/.copier-answers.yml" \
+            || { echo "$d: .copier-answers.yml missing or has no _commit"; exit 1; }
+    done
     echo "template OK ($root)"
 
 # Refuses on a dirty tree: `cz bump` commits and would sweep uncommitted work in.
