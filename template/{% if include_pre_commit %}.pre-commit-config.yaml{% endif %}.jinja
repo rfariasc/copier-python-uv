@@ -9,12 +9,18 @@ repos:
         args: [--branch, main, --branch, master]
         stages: [pre-commit]
       - id: check-yaml
+        stages: [pre-commit]
       - id: check-toml
+        stages: [pre-commit]
       - id: end-of-file-fixer
+        stages: [pre-commit]
       - id: trailing-whitespace
+        stages: [pre-commit]
       - id: check-added-large-files
         args: ['--maxkb=5000']
+        stages: [pre-commit]
       - id: debug-statements
+        stages: [pre-commit]
 {% if include_gitleaks %}
   - repo: https://github.com/gitleaks/gitleaks
     # What `pre-commit autoupdate` resolves to (the newest tag on gitleaks' main branch;
