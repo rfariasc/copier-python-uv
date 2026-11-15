@@ -111,8 +111,20 @@ _bumps:
 # List direct dependencies with newer releases (act on them with `just upgrade`)
 outdated:
     #!/usr/bin/env bash
-    out=$(UV_HTTP_TIMEOUT=5 uv tree --outdated --depth 1 2>/dev/null | grep 'latest:' || true)
+    out=$(just _updates)
     if [ -n "$out" ]; then echo "$out"; else echo "all direct dependencies are current"; fi
+
+# Appended to everyday entry points (`run`, a server recipe) so stale deps get noticed
+# without a habit: silent when everything is current, and never fails.
+_nudge:
+    #!/usr/bin/env bash
+    out=$(just _updates)
+    if [ -n "$out" ]; then
+        printf '\nUpdates available, run `just upgrade` when you have a few minutes:\n%s\n' "$out"
+    fi
+
+_updates:
+    @UV_HTTP_TIMEOUT=5 uv tree --outdated --depth 1 2>/dev/null | grep 'latest:' || true
 {%- if include_commitizen %}
 
 # Refuses on a dirty tree: `cz bump` commits and would sweep uncommitted work in.
@@ -127,6 +139,7 @@ release increment="":
 
 run:
     uv run python -m {{ project_slug }}.main
+    @just _nudge
 
 clean:
     rm -rf .pytest_cache .ruff_cache .mypy_cache htmlcov coverage.xml .coverage

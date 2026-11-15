@@ -30,6 +30,7 @@ Actions.
 | `just test` | pytest, then diff-cover at 90% on changed lines against `origin/main` (skipped with a note until the first push) |
 | `just upgrade` | on a clean tracked tree only: upgrades dependencies and hooks, runs `check-all`, and commits **only** `uv.lock` and `.pre-commit-config.yaml`, every bump listed in the message |
 | `just outdated` | lists direct dependencies with newer releases; never fails |
+| `just run` | runs the app, then prints an upgrade nudge only when dependencies are outdated (`just _nudge`, reusable in your own entry points) |
 | `just release [patch\|minor\|major]` | on a clean tree: `cz bump` from the conventional commits, a `v`-prefixed tag, and a push when a remote exists |
 
 ## Usage
