@@ -9,8 +9,11 @@ description = "{{ project_description }}"
 readme = "README.md"
 requires-python = ">={{ python_version }}"
 dependencies = []
-{%- set has_dev_deps = include_commitizen or include_pre_commit or include_pytest or include_ruff -%}
-{% if has_dev_deps %}
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/{{ project_slug }}"]
+{%- set has_dev_deps = include_commitizen or include_pre_commit or include_pytest or include_ruff or include_mypy -%}
+{%- if has_dev_deps %}
 
 [dependency-groups]
 dev = [
@@ -19,6 +22,9 @@ dev = [
 {%- endif %}
 {%- if include_pytest and include_diff_cover %}
     "diff-cover",
+{%- endif %}
+{%- if include_mypy %}
+    "mypy",
 {%- endif %}
 {%- if include_pre_commit %}
     "pre-commit",
@@ -34,8 +40,8 @@ dev = [
     "ruff",
 {%- endif %}
 ]
-{% endif -%}
-{% if include_pytest %}
+{%- endif %}
+{%- if include_pytest %}
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -47,30 +53,45 @@ branch = true
 source = ["src"]
 
 [tool.coverage.report]
+# 0 on purpose: the coverage gate is diff-cover on changed lines (see the justfile).
 fail_under = 0
 show_missing = true
 omit = ["tests/*", "**/__init__.py"]
-{% endif -%}
-{% if include_pytest and include_diff_cover %}
-
-[tool.diff_cover]
-compare_branch = "origin/main"
-fail_under = 90
-{% endif -%}
-{% if include_ruff %}
+exclude_also = ["if __name__ == .__main__.:"]
+{%- endif %}
+{%- if include_ruff %}
 
 [tool.ruff]
 line-length = 100
+target-version = "py{{ python_version | replace('.', '') }}"
+src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "W", "F", "I", "B"]
-ignore = ["E501"]
-{% endif -%}
-{% if include_commitizen %}
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
+# One reason per ignore, so a later reader can tell which are still needed.
+ignore = [
+    "E501", # line length: ruff format owns it
+]
+{%- endif %}
+{%- if include_mypy %}
+
+[tool.mypy]
+python_version = "{{ python_version }}"
+strict = true
+mypy_path = "src"
+{%- if include_pytest %}
+# Tests too: a mistyped fixture or helper is a bug in the gate itself.
+files = ["src", "tests"]
+{%- else %}
+files = ["src"]
+{%- endif %}
+{%- endif %}
+{%- if include_commitizen %}
 
 [tool.commitizen]
 name = "cz_conventional_commits"
 version_scheme = "semver"
 update_changelog_on_bump = true
 version_provider = "uv"
-{% endif %}
+tag_format = "v$version"
+{%- endif %}

@@ -3,6 +3,7 @@ repos:
     rev: v6.0.0
     hooks:
       - id: no-commit-to-branch
+        stages: [pre-commit]
       - id: check-yaml
       - id: check-toml
       - id: end-of-file-fixer
@@ -10,7 +11,7 @@ repos:
       - id: check-added-large-files
 
   - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.0
+    rev: v8.30.1
     hooks:
       - id: gitleaks
 
@@ -18,6 +19,6 @@ repos:
     hooks:
       - id: commitizen
         name: commitizen
-        entry: pipx run commitizen check --commit-msg-file
+        entry: uvx --from commitizen cz check --commit-msg-file
         language: system
         stages: [commit-msg]

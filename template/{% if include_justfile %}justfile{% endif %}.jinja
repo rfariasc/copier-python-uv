@@ -2,23 +2,38 @@ set dotenv-load := true
 set shell := ["bash", "-c"]
 
 default:
-    just --list
+    @just --list
 
 setup:
     uv sync --dev
 {%- if include_pre_commit %}
-    uv run pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
+    uv run pre-commit install
 {%- endif %}
 {% if include_ruff %}
 lint:
     uv run ruff check --fix .
     uv run ruff format .
 {% endif -%}
+{% if include_mypy %}
+typecheck:
+    uv run mypy
+{% endif -%}
 {% if include_pytest %}
 test:
     uv run pytest
 {%- if include_diff_cover %}
-    uv run diff-cover coverage.xml --fail-under=90
+    just _diff-cover
+
+# Skipped, with a note, until the repo has been pushed once: no baseline to diff before.
+# Changed lines need 90% coverage against origin/main
+_diff-cover:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if git rev-parse --verify --quiet origin/main >/dev/null; then
+        uv run diff-cover coverage.xml --compare-branch origin/main --fail-under=90
+    else
+        echo "diff-cover skipped: no origin/main to compare against yet"
+    fi
 {%- endif %}
 
 test-fast:
@@ -29,23 +44,97 @@ coverage-html:
     open htmlcov/index.html
 {% endif -%}
 {% if include_pre_commit %}
+# no-commit-to-branch is skipped here: it fires on any `pre-commit run`, and a check on
+# main is not a commit (commits are still guarded by the hook itself).
+# Run the pre-commit hooks on staged files
 check:
-    uv run pre-commit run
+    SKIP=no-commit-to-branch uv run pre-commit run
 
+# Run every hook on every file, then the type check and the tests
 check-all:
-    uv run pre-commit run --all-files
+    SKIP=no-commit-to-branch uv run pre-commit run --all-files
+{%- if include_mypy %}
+    just typecheck
+{%- endif %}
 {%- if include_pytest %}
     just test
 {%- endif %}
-{% endif -%}
+{% endif %}
+# Refuses on a dirty tracked tree, so the gate tests exactly what gets committed and the
+# commit holds only the version files, every bump listed in its message.
+# Upgrade dependencies{% if include_pre_commit %} and hooks{% endif %}, run the gate, commit the bumps if it passes
+upgrade:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+        echo "upgrade: commit or stash your changes first (it commits only on a clean tree)" >&2
+        git status --short --untracked-files=no >&2
+        exit 1
+    fi
+    uv lock --upgrade
+    uv sync --dev
+{%- if include_pre_commit %}
+    uv run pre-commit autoupdate
+    just check-all
+{%- else %}
+{%- if include_ruff %}
+    uv run ruff check .
+    uv run ruff format --check .
+{%- endif %}
+{%- if include_mypy %}
+    just typecheck
+{%- endif %}
+{%- if include_pytest %}
+    just test
+{%- endif %}
+{%- endif %}
+    files=(uv.lock{% if include_pre_commit %} .pre-commit-config.yaml{% endif %})
+    if git diff --quiet -- "${files[@]}"; then
+        echo "upgrade: already up to date, nothing to commit"
+        exit 0
+    fi
+    # --no-verify: the gate has just passed, and a bump commit belongs on main.
+    git commit -q --no-verify -m "chore(deps): upgrade dependencies{% if include_pre_commit %} and hooks{% endif %}" \
+        -m "$(just _bumps)" -- "${files[@]}"
+    git log --stat --oneline -1
+
+# The uncommitted version bumps, one "- name old -> new" line each (upgrade's message)
+_bumps:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    git diff -- uv.lock | awk '/^ name = /{name=$3} /^-version = /{old=$3} /^\+version = /{gsub(/"/, ""); gsub(/"/, "", name); gsub(/"/, "", old); print "- " name " " old " -> " $3}'
+{%- if include_pre_commit %}
+    git diff -- .pre-commit-config.yaml | awk '/repo:/{repo=$NF} /^-[[:space:]]+rev:/{old=$NF} /^\+[[:space:]]+rev:/{print "- " repo " " old " -> " $NF " (pre-commit hook)"}'
+{%- endif %}
+
+# Advisory: never fails, so a slow or offline network cannot break whatever calls it.
+# List direct dependencies with newer releases (act on them with `just upgrade`)
+outdated:
+    #!/usr/bin/env bash
+    out=$(UV_HTTP_TIMEOUT=5 uv tree --outdated --depth 1 2>/dev/null | grep 'latest:' || true)
+    if [ -n "$out" ]; then echo "$out"; else echo "all direct dependencies are current"; fi
+{%- if include_commitizen %}
+
+# Refuses on a dirty tree: `cz bump` commits and would sweep uncommitted work in.
+# Bump the version from the commits (or by increment), tag it, push if there is a remote
+release increment="":
+    @git diff --quiet && git diff --cached --quiet \
+        || { echo "release refused: uncommitted changes would be swept into the bump commit" >&2; exit 1; }
+    uv run cz bump --yes --no-verify {{ '{{' }} if increment != "" { "--increment " + increment } else { "" } {{ '}}' }}
+    @git remote | grep -q . && git push --no-verify && git push --tags --no-verify \
+        || echo "no remote configured: push the tag later"
+{%- endif %}
 
 run:
-    uv run python src/main.py
-{% if include_claude_md and include_pytest %}
-claude-fix-tests:
-    just test | claude -p \
-        "Create a plan on how to fix the failing tests" \
-        --permission-mode plan \
-        --output-format json > claude_output.json
-    claude --continue
-{% endif %}
+    uv run python -m {{ project_slug }}.main
+
+clean:
+    rm -rf .pytest_cache .ruff_cache .mypy_cache htmlcov coverage.xml .coverage
+
+# Secrets, read from your vault only when a recipe runs: a plain string rather than a
+# backtick, so `just --list` never touches the vault, and an exported variable wins.
+# api_key := "${API_KEY:-$(kpv show -s -a API_KEY 'Service' 2>/dev/null || true)}"
+#
+# Paid model calls (evals, experiments) get their own recipe, outside the gate:
+# eval:
+#     @API_KEY="{{ '{{' }} api_key {{ '}}' }}" uv run python evals/run.py

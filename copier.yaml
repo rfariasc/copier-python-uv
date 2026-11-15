@@ -1,8 +1,6 @@
 _subdirectory: template
 _templates_suffix: .jinja
 _exclude:
-  - "{% if not include_github_actions %}.github{% endif %}"
-  - "{% if not include_commitizen %}release.yml{% endif %}"
   - "{% if not include_pytest %}tests{% endif %}"
 
 project_name:
@@ -22,58 +20,53 @@ project_description:
 
 python_version:
   type: str
-  help: "Python version"
-  default: "3.12"
+  help: "Python version (newest stable by default)"
+  default: "3.15"
 
 include_ruff:
   type: bool
   help: "Include Ruff linting and formatting?"
-  default: false
+  default: true
+
+include_mypy:
+  type: bool
+  help: "Include mypy --strict type checking?"
+  default: true
 
 include_pytest:
   type: bool
   help: "Include pytest with coverage?"
-  default: false
+  default: true
 
 include_diff_cover:
   type: bool
   help: "Include diff-cover for coverage enforcement?"
-  default: false
+  default: true
   when: "{{ include_pytest }}"
 
 include_pytest_xdist:
   type: bool
   help: "Include pytest-xdist for parallel test execution?"
-  default: false
+  default: true
   when: "{{ include_pytest }}"
 
 include_commitizen:
   type: bool
   help: "Include Commitizen for conventional commits?"
-  default: false
+  default: true
 
 include_pre_commit:
   type: bool
   help: "Include pre-commit hooks?"
-  default: false
+  default: true
 
 include_gitleaks:
   type: bool
   help: "Include Gitleaks secret scanning?"
-  default: false
+  default: true
   when: "{{ include_pre_commit }}"
 
 include_justfile:
   type: bool
   help: "Include Justfile task runner?"
-  default: false
-
-include_claude_md:
-  type: bool
-  help: "Include CLAUDE.md AI instructions?"
-  default: false
-
-include_github_actions:
-  type: bool
-  help: "Include GitHub Actions CI workflow?"
-  default: false
+  default: true
