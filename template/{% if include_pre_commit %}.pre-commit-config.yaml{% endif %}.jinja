@@ -36,6 +36,31 @@ repos:
         pass_filenames: false
         stages: [pre-push]
 {% endif -%}
+{% if include_web %}
+  # Lint and format for the page's JS and CSS; biome.json scopes it. The hook repo pins
+  # Biome itself (its tag is the Biome version). Warnings fail too: most of the
+  # recommended rules are warnings, which Biome reports but passes.
+  - repo: https://github.com/biomejs/pre-commit
+    rev: v2.6.9
+    hooks:
+      - id: biome-check
+        args: [--error-on-warnings]
+        stages: [pre-commit, pre-push]
+
+  - repo: local
+    hooks:
+      # Types for the page's plain JS (JSDoc + jsconfig.json). pre-commit installs
+      # TypeScript itself, so there is no package.json; autoupdate never bumps it,
+      # so `just outdated` reports a newer release to bump here by hand.
+      - id: tsc
+        name: tsc --checkJs
+        entry: tsc -p jsconfig.json
+        language: node
+        additional_dependencies: ["typescript@7.0.2"]
+        types_or: [javascript, json]
+        pass_filenames: false
+        stages: [pre-commit, pre-push]
+{% endif -%}
 {% if include_ruff or include_mypy or include_pytest or include_commitizen %}
   - repo: local
     hooks:

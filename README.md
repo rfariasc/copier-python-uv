@@ -17,6 +17,9 @@ quality-gate stack. Answer `n` to anything you don't want.
 - **Commitizen** for conventional commits
 - **Justfile** with common development targets, plus `upgrade`, `outdated` and `release`
 - An autouse **test-isolation fixture** in `tests/conftest.py`
+- **Upgrades wait a week**: uv's `exclude-newer` date and a hook cooldown in `just upgrade`
+- Optional (off by default): a **web page** served by a stdlib server, gated by
+  **Biome** and **`tsc --checkJs --strict`**, with a strict Content-Security-Policy
 
 Generated projects use a `src/<project_slug>/` package layout and default to the newest
 stable Python. Quality gates run locally on `pre-push`, not in CI: there are no GitHub
@@ -75,6 +78,8 @@ copier copy /path/to/copier-python-uv my-new-project
 | `include_pre_commit` | bool | true | Include pre-commit hooks |
 | `include_gitleaks` | bool | true | Include Gitleaks secret scanning (requires `include_pre_commit`) |
 | `include_justfile` | bool | true | Include Justfile task runner |
+| `include_web` | bool | false | A page (`src/<slug>/web/`: HTML, JS, CSS, stdlib server) gated by Biome and `tsc --checkJs`, with a strict CSP |
+| `include_web_e2e` | bool | true | Drive the page in Chromium and WebKit with Playwright and axe-core (requires `include_web` and `include_pytest`) |
 
 `project_slug` is automatically derived from `project_name` (lowercased, spaces/hyphens replaced with underscores).
 

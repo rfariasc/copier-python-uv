@@ -13,7 +13,8 @@ check-render:
     scripts/check-render.sh
 
 # Bugs live in the generated output, not in the template source: this generates three
-# projects from the working tree (every option on, only the justfile, every option off)
+# projects from the working tree (every option on, the default-off ones too; only the
+# justfile; every option off)
 # into a temp dir and runs each one's own gate there, first commit and release included.
 # Generate projects from the working tree and run their gates
 test-template:
@@ -26,7 +27,7 @@ test-template:
     gen() { uvx copier copy -q --trust --defaults --vcs-ref HEAD "${@:2}" . "$root/$1" 2>/dev/null; }
 
     echo "== every option on"
-    gen on
+    gen on -d include_web=true -d include_web_e2e=false
     (
         cd "$root/on"
         git init -q -b main

@@ -198,6 +198,23 @@ outdated:
     if [ -n "$out" ]; then echo "$out"; else echo "all direct dependencies are current"; fi
     tmpl=$(just _template-update)
     if [ -n "$tmpl" ]; then echo "template $tmpl: run \`copier update\` on a clean tree"; fi
+{%- if include_web and include_pre_commit %}
+    pins=$(just _web-pins)
+    if [ -n "$pins" ]; then printf '%s\n' "$pins" "bump these in .pre-commit-config.yaml by hand, once a week old"; fi
+
+# Biome and TypeScript releases newer than the hooks pin, with their age. `upgrade`
+# moves Biome's rev once a release is a week old; TypeScript is an
+# additional_dependency, which autoupdate never touches.
+_web-pins:
+    #!/usr/bin/env bash
+    pin() {
+        curl -sf --max-time 5 "https://registry.npmjs.org/$1" 2>/dev/null | jq -r --arg cur "$2" --arg name "$1" '
+            .["dist-tags"].latest as $l | select($l != $cur)
+            | "\($name) \($cur) -> \($l) (released \((now - (.time[$l] | sub("\\.[0-9]+Z$"; "Z") | fromdate)) / 86400 | floor) days ago)"' 2>/dev/null || true
+    }
+    pin @biomejs/biome "$(awk '/biomejs\/pre-commit/ {getline; print $2}' .pre-commit-config.yaml | tr -d v)"
+    pin typescript "$(grep -oE 'typescript@[0-9.]+' .pre-commit-config.yaml | cut -d@ -f2)"
+{%- endif %}
 
 # Appended to everyday entry points (`run`, a server recipe) so stale deps and template
 # releases get noticed without a habit: silent when everything is current, never fails.
@@ -245,6 +262,13 @@ release increment="":
 run:
     uv run python -m {{ project_slug }}.main
     @just _nudge
+{%- if include_web %}
+
+# Serve the page on 127.0.0.1 (Ctrl-C stops it)
+serve port="8000":
+    @just _nudge
+    uv run python -m {{ project_slug }}.web.server --port {{ '{{' }} port {{ '}}' }}
+{%- endif %}
 
 clean:
     rm -rf .pytest_cache .ruff_cache .mypy_cache htmlcov coverage.xml .coverage

@@ -70,3 +70,14 @@ include_justfile:
   type: bool
   help: "Include Justfile task runner?"
   default: true
+
+include_web:
+  type: bool
+  help: "Include a web page (HTML, JS, CSS, a stdlib server) gated by Biome and tsc --checkJs, with a strict CSP?"
+  default: false
+
+include_web_e2e:
+  type: bool
+  help: "Drive the page in Chromium and WebKit with Playwright, with axe-core accessibility checks?"
+  default: true
+  when: "{{ include_web and include_pytest }}"

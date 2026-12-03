@@ -14,7 +14,7 @@ trap 'rm -rf "$root"' EXIT
 
 opts=()  # every option on, the default-off ones too, so every shipped hook is rendered
 # shellcheck disable=SC2207
-for o in $(grep -oE '^include_[a-z_]+' copier.yaml); do opts+=(-d "$o=true"); done
+for o in $(grep -oE '^include_[a-z0-9_]+' copier.yaml); do opts+=(-d "$o=true"); done
 uvx copier copy -q --trust --defaults --vcs-ref HEAD "${opts[@]}" . "$root/r" 2>/dev/null
 export GIT_AUTHOR_NAME=upgrade GIT_AUTHOR_EMAIL=upgrade@localhost
 export GIT_COMMITTER_NAME=upgrade GIT_COMMITTER_EMAIL=upgrade@localhost
