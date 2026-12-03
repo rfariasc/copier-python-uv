@@ -61,7 +61,9 @@ check-all:
 {%- endif %}
 {% endif %}
 # Refuses on a dirty tracked tree, so the gate tests exactly what gets committed and the
-# commit holds only the version files, every bump listed in its message.
+# commit holds only the version files, every bump listed in its message. Nothing younger
+# than a week gets in: uv's cutoff moves to a week ago{% if include_pre_commit %}, and hook bumps to a newer
+# release are held back until it is a week old{% endif %}.
 # Upgrade dependencies{% if include_pre_commit %} and hooks{% endif %}, run the gate, commit the bumps if it passes
 upgrade:
     #!/usr/bin/env bash
@@ -71,10 +73,12 @@ upgrade:
         git status --short --untracked-files=no >&2
         exit 1
     fi
+    just _move-cutoff
     uv lock --upgrade
     uv sync --dev
 {%- if include_pre_commit %}
     uv run pre-commit autoupdate
+    just _hold-young-hooks
     just check-all
 {%- else %}
 {%- if include_ruff %}
@@ -88,7 +92,7 @@ upgrade:
     just test
 {%- endif %}
 {%- endif %}
-    files=(uv.lock{% if include_pre_commit %} .pre-commit-config.yaml{% endif %})
+    files=(pyproject.toml uv.lock{% if include_pre_commit %} .pre-commit-config.yaml{% endif %})
     if git diff --quiet -- "${files[@]}"; then
         echo "upgrade: already up to date, nothing to commit"
         exit 0
@@ -97,6 +101,85 @@ upgrade:
     git commit -q --no-verify -m "chore(deps): upgrade dependencies{% if include_pre_commit %} and hooks{% endif %}" \
         -m "$(just _bumps)" -- "${files[@]}"
     git log --stat --oneline -1
+
+# uv's exclude-newer, set to midnight UTC a week ago
+_move-cutoff:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    uv run --no-project --no-config python -I - <<'EOF'
+    import datetime as d
+    import re
+    from pathlib import Path
+
+    cutoff = (d.datetime.now(d.UTC) - d.timedelta(days=7)).strftime("%Y-%m-%dT00:00:00Z")
+    p = Path("pyproject.toml")
+    text, n = re.subn(r'(?m)^exclude-newer = ".*"$', f'exclude-newer = "{cutoff}"', p.read_text())
+    if n != 1:
+        raise SystemExit("pyproject.toml: expected one exclude-newer line under [tool.uv]")
+    p.write_text(text)
+    EOF
+{%- if include_pre_commit %}
+
+# pre-commit's autoupdate has no cooldown: put back every hook rev it moved to a release
+# under a week old, or one whose date GitHub does not give (offline, rate limit, not on
+# GitHub), so a hook waits a week like everything else.
+_hold-young-hooks:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    git diff --quiet -- .pre-commit-config.yaml && exit 0
+    OLD_CONFIG="$(git show HEAD:.pre-commit-config.yaml)" uv run --no-project --no-config python -I - <<'EOF'
+    import datetime as d
+    import json
+    import os
+    import re
+    import urllib.request
+    from pathlib import Path
+
+    def revs(text):
+        out, repo = {}, None
+        for line in text.splitlines():
+            if m := re.match(r"\s*- repo: (\S+)", line):
+                repo = m[1]
+            elif (m := re.match(r"\s*rev: (\S+)", line)) and repo:
+                out[repo] = m[1]
+        return out
+
+    def get(url):
+        req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.load(r)
+
+    def released(repo, tag):
+        """The tag's date: an annotated tag's own, else its commit's."""
+        m = re.match(r"https://github\.com/([^/]+/[^/]+?)(\.git)?/?$", repo)
+        if not m:
+            return None
+        api = f"https://api.github.com/repos/{m[1]}"
+        obj = get(f"{api}/git/ref/tags/{tag}")["object"]
+        if obj["type"] == "tag":
+            return get(obj["url"])["tagger"]["date"]
+        return get(f"{api}/commits/{obj['sha']}")["commit"]["committer"]["date"]
+
+    old, path = revs(os.environ["OLD_CONFIG"]), Path(".pre-commit-config.yaml")
+    lines, repo = path.read_text().splitlines(keepends=True), None
+    now = d.datetime.now(d.UTC)
+    for i, line in enumerate(lines):
+        if m := re.match(r"\s*- repo: (\S+)", line):
+            repo = m[1]
+            continue
+        m = re.match(r"(\s*rev: )(\S+)", line)
+        if not (m and repo in old and m[2] != old[repo]):
+            continue
+        try:
+            age = (now - d.datetime.fromisoformat(released(repo, m[2]))).days
+        except Exception:
+            age = None
+        if age is None or age < 7:
+            print(f"held back: {repo} {m[2]} ({'date unknown' if age is None else f'{age} days old'})")
+            lines[i] = f"{m[1]}{old[repo]}\n"
+    path.write_text("".join(lines))
+    EOF
+{%- endif %}
 
 # The uncommitted version bumps, one "- name old -> new" line each (upgrade's message)
 _bumps:

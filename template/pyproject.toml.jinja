@@ -12,6 +12,13 @@ dependencies = []
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/{{ project_slug }}"]
+
+[tool.uv]
+# The newest upload uv may pick: nothing published in the last week gets in, since a bad
+# release is usually caught and yanked within days. A fixed date that `just upgrade`
+# moves to a week ago; a relative "7 days" would leave the lock permanently stale
+# (`uv lock --check` and `uv run --locked` fail as the window moves).
+exclude-newer = "2026-11-26T00:00:00Z"
 {%- set has_dev_deps = include_commitizen or include_pre_commit or include_pytest or include_ruff or include_mypy -%}
 {%- if has_dev_deps %}
 

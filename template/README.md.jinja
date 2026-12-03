@@ -32,7 +32,7 @@ just test         # Run tests
 just check-all    # Every hook on every file, then types and tests
 {% endif -%}
 just run          # Run the project
-just upgrade      # Upgrade dependencies, run the gate, commit the bumps (clean tree only)
+just upgrade      # Upgrade to releases at least a week old, run the gate, commit (clean tree only)
 just outdated     # Direct dependencies with newer releases
 {% if include_commitizen -%}
 just release      # Bump the version from the commits, tag, push if there is a remote

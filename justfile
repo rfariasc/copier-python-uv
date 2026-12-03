@@ -81,7 +81,7 @@ upgrade:
         git status --short --untracked-files=no >&2
         exit 1
     fi
-    files=(.pre-commit-config.yaml template/*pre-commit-config.yaml*.jinja)
+    files=(.pre-commit-config.yaml template/*pre-commit-config.yaml*.jinja template/pyproject.toml.jinja)
     uvx pre-commit autoupdate >/dev/null
     own=$(git diff -- .pre-commit-config.yaml | awk '/repo:/{repo=$NF} /^-[[:space:]]+rev:/{old=$NF} /^\+[[:space:]]+rev:/{print "- " repo " " old " -> " $NF " (repo hook)"}')
     shipped=$(scripts/upgrade-template-hooks.sh)
