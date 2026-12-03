@@ -32,7 +32,10 @@ just test         # Run tests
 just check-all    # Every hook on every file, then types and tests
 {% endif -%}
 just run          # Run the project
-just upgrade      # Upgrade dependencies, run the gate, commit the bumps (clean tree only)
+{% if include_web -%}
+just serve        # Serve the page on 127.0.0.1:8000
+{% endif -%}
+just upgrade      # Upgrade to releases at least a week old, run the gate, commit (clean tree only)
 just outdated     # Direct dependencies with newer releases
 {% if include_commitizen -%}
 just release      # Bump the version from the commits, tag, push if there is a remote
@@ -51,3 +54,32 @@ uv run pytest                        # Run tests
 uv run python -m {{ project_slug }}.main    # Run the project
 {%- endif %}
 ```
+{%- if include_web %}
+
+## The web page
+
+`src/{{ project_slug }}/web/` holds the page (`page.html`, `page.css`, `page.js`) and the
+stdlib server that serves it (`just serve`). Every response carries a strict
+Content-Security-Policy (`default-src 'self'`), so scripts, styles and images live in
+files: an inline `<script>`, `<style>`, `style=`, `on…=` or CSS `data:` URL would silently
+not run, and `tests/test_web.py` fails on them. Addresses in the page are relative, so it
+works under any base path.
+
+- **Biome** lints and formats the JS and CSS, warnings failing too.
+  `noRedundantUseStrict` is off: these are classic scripts, where `"use strict"` is what
+  makes them strict (Biome assumes modules and deletes it).
+- **`tsc --checkJs --strict`** checks the JSDoc types (TypeScript, installed by
+  pre-commit: no `package.json`). Scripts on one page share one scope; if you add pages
+  whose scripts must not see each other, set `"moduleDetection": "force"` in
+  `jsconfig.json`.
+- `just outdated` reports newer Biome and TypeScript releases; bump them by hand once a
+  week old.
+{%- if include_web_e2e and include_pytest %}
+- **`tests/test_browser.py`** drives the page in Chromium and WebKit with Playwright,
+  failing on any script error, CSP violation or axe-core accessibility finding.
+  `just setup` installs the browser builds (`just browsers`, rerun by `just upgrade`,
+  since they are tied to Playwright's version) and vendors axe into `tests/vendor/`
+  (`just axe-update <version>`: a week-old npm release, checked against its sha512).
+  Commit `tests/vendor/`; the tests fail without it.
+{%- endif %}
+{%- endif %}

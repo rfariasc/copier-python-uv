@@ -13,7 +13,8 @@ check-render:
     scripts/check-render.sh
 
 # Bugs live in the generated output, not in the template source: this generates three
-# projects from the working tree (every option on, only the justfile, every option off)
+# projects from the working tree (every option on, the default-off ones too; only the
+# justfile; every option off)
 # into a temp dir and runs each one's own gate there, first commit and release included.
 # Generate projects from the working tree and run their gates
 test-template:
@@ -26,12 +27,12 @@ test-template:
     gen() { uvx copier copy -q --trust --defaults --vcs-ref HEAD "${@:2}" . "$root/$1" 2>/dev/null; }
 
     echo "== every option on"
-    gen on
+    gen on -d include_web=true -d include_web_e2e=true
     (
         cd "$root/on"
         git init -q -b main
-        uv sync --dev -q
-        uv run pre-commit install >/dev/null
+        just setup >/dev/null                            # deps, hooks, browsers, axe
+        test -f tests/vendor/axe.min.js || { echo "setup did not vendor axe"; exit 1; }
         git add -A
         just check-all                                   # on main: every hook, types, tests
         git switch -q -c chore/scaffold
@@ -81,7 +82,7 @@ upgrade:
         git status --short --untracked-files=no >&2
         exit 1
     fi
-    files=(.pre-commit-config.yaml template/*pre-commit-config.yaml*.jinja)
+    files=(.pre-commit-config.yaml template/*pre-commit-config.yaml*.jinja template/pyproject.toml.jinja)
     uvx pre-commit autoupdate >/dev/null
     own=$(git diff -- .pre-commit-config.yaml | awk '/repo:/{repo=$NF} /^-[[:space:]]+rev:/{old=$NF} /^\+[[:space:]]+rev:/{print "- " repo " " old " -> " $NF " (repo hook)"}')
     shipped=$(scripts/upgrade-template-hooks.sh)

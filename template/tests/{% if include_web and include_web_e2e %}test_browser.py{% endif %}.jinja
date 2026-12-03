@@ -1,0 +1,106 @@
+"""The page in real engines, Chromium and WebKit: it loads, the button fetches the
+greeting, and it raises no script error, CSP violation or axe-core finding. The builds
+come from `just browsers` and axe from `just axe-update` (`just setup` runs both); a
+missing one fails these tests rather than skipping them."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Browser, ConsoleMessage, Page, Playwright, sync_playwright
+
+from {{ project_slug }}.web.server import make_server
+
+pytestmark = pytest.mark.browser
+
+AXE = Path(__file__).resolve().parent / "vendor" / "axe.min.js"
+
+
+@pytest.fixture(scope="module")
+def url() -> Iterator[str]:
+    server = make_server(0)
+    thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture(scope="session")
+def playwright() -> Iterator[Playwright]:
+    with sync_playwright() as p:
+        yield p
+
+
+@pytest.fixture(scope="session", params=["chromium", "webkit"])
+def browser(request: pytest.FixtureRequest, playwright: Playwright) -> Iterator[Browser]:
+    engine = playwright.chromium if request.param == "chromium" else playwright.webkit
+    b = engine.launch()
+    yield b
+    b.close()
+
+
+@dataclass
+class Watched:
+    """A page that records every uncaught error and console error; CSP violations are
+    reported there. (A screenshot logs one too: WebKit's injects a stylesheet.)"""
+
+    page: Page
+    errors: list[str] = field(default_factory=list)
+
+    def assert_clean(self) -> None:
+        assert self.errors == []
+
+
+@pytest.fixture
+def watched(browser: Browser) -> Iterator[Watched]:
+    context = browser.new_context()
+    w = Watched(context.new_page())
+
+    def console(m: ConsoleMessage) -> None:
+        if m.type == "error":
+            w.errors.append(f"console: {m.text}")
+
+    w.page.on("pageerror", lambda e: w.errors.append(f"pageerror: {e}"))
+    w.page.on("console", console)
+    yield w
+    context.close()
+
+
+def assert_accessible(page: Page, allow: tuple[str, ...] = ()) -> None:
+    """No axe-core violations but the `allow`ed rule ids (say why next to each).
+
+    Injected through Playwright's evaluate, which the page's CSP does not cover, so the
+    policy needs no exception. Waits for running transitions first: a panel half faded
+    in has half its contrast. (Wait on locators elsewhere too: a string predicate in
+    `wait_for_function` is eval'd in the page, which the CSP blocks.)"""
+    if not AXE.exists():
+        pytest.fail("tests/vendor/axe.min.js is missing: run `just axe-update <version>`")
+    page.evaluate(  # a cancelled transition rejects `finished`; it is just as done
+        "() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {})))"
+    )
+    if not page.evaluate("typeof axe !== 'undefined'"):
+        page.evaluate(AXE.read_text())
+    found = page.evaluate(
+        """async (allow) => (await axe.run(document, {resultTypes: ["violations"]})).violations
+            .filter((v) => !allow.includes(v.id))
+            .map((v) => `${v.id} (${v.impact}): ${v.help} at ${v.nodes.map((n) => n.target).join(", ")}`)""",
+        list(allow),
+    )
+    assert found == []
+
+
+def test_the_page_greets(watched: Watched, url: str) -> None:
+    page = watched.page
+    page.goto(url)
+    assert_accessible(page)
+    page.get_by_role("button", name="Say hello").click()
+    page.get_by_role("status").get_by_text("Hello from {{ project_slug }}!").wait_for()
+    assert_accessible(page)
+    watched.assert_clean()

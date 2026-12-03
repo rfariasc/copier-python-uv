@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fast static check of the generated output (seconds, unlike test-template's minutes):
-# renders every option on, every option off, and each option turned off alone, then
+# renders every option on (the default-off ones too), every option off, and each option
+# turned off alone from all-on, then
 # checks the renders the way a consumer's first commit would. Ruff reads each render's
 # own pyproject, so lint and format follow the config the template ships.
 set -euo pipefail
@@ -12,18 +13,19 @@ trap 'rm -rf "$root"' EXIT
 # Read from copier.yaml so a new option is covered without touching this script.
 # (Word-split on purpose: option names have no spaces, and macOS bash 3.2 has no mapfile.)
 # shellcheck disable=SC2207
-opts=($(grep -oE '^include_[a-z_]+' copier.yaml))
-off=()
-for o in "${opts[@]}"; do off+=(-d "$o=false"); done
+opts=($(grep -oE '^include_[a-z0-9_]+' copier.yaml))
+on=() off=()
+for o in "${opts[@]}"; do on+=(-d "$o=true") off+=(-d "$o=false"); done
 
 render() {
     uvx copier copy -q --trust --defaults --vcs-ref HEAD "${@:2}" . "$root/$1" 2>/dev/null \
         || { echo "render failed: $1 (rerun without -q to see the Jinja error)" >&2; exit 1; }
 }
 
-render all-on
+render all-on "${on[@]}"
 render all-off "${off[@]}"
-for o in "${opts[@]}"; do render "no-$o" -d "$o=false"; done
+render defaults
+for o in "${opts[@]}"; do render "no-$o" "${on[@]}" -d "$o=false"; done
 echo "rendered $(ls "$root" | wc -l | tr -d ' ') option sets"
 
 fail=0
