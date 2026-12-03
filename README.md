@@ -19,7 +19,9 @@ quality-gate stack. Answer `n` to anything you don't want.
 - An autouse **test-isolation fixture** in `tests/conftest.py`
 - **Upgrades wait a week**: uv's `exclude-newer` date and a hook cooldown in `just upgrade`
 - Optional (off by default): a **web page** served by a stdlib server, gated by
-  **Biome** and **`tsc --checkJs --strict`**, with a strict Content-Security-Policy
+  **Biome** and **`tsc --checkJs --strict`**, with a strict Content-Security-Policy, and
+  **Playwright** browser tests in Chromium and WebKit with vendored **axe-core**
+  accessibility checks
 
 Generated projects use a `src/<project_slug>/` package layout and default to the newest
 stable Python. Quality gates run locally on `pre-push`, not in CI: there are no GitHub

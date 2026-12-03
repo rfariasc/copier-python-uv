@@ -74,4 +74,12 @@ works under any base path.
   `jsconfig.json`.
 - `just outdated` reports newer Biome and TypeScript releases; bump them by hand once a
   week old.
+{%- if include_web_e2e and include_pytest %}
+- **`tests/test_browser.py`** drives the page in Chromium and WebKit with Playwright,
+  failing on any script error, CSP violation or axe-core accessibility finding.
+  `just setup` installs the browser builds (`just browsers`, rerun by `just upgrade`,
+  since they are tied to Playwright's version) and vendors axe into `tests/vendor/`
+  (`just axe-update <version>`: a week-old npm release, checked against its sha512).
+  Commit `tests/vendor/`; the tests fail without it.
+{%- endif %}
 {%- endif %}

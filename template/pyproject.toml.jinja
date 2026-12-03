@@ -33,6 +33,9 @@ dev = [
 {%- if include_mypy %}
     "mypy",
 {%- endif %}
+{%- if include_web and include_web_e2e and include_pytest %}
+    "playwright",
+{%- endif %}
 {%- if include_pre_commit %}
     "pre-commit",
 {%- endif %}
@@ -54,6 +57,9 @@ dev = [
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "--cov=src --cov-report=xml --cov-report=term"
+{%- if include_web and include_web_e2e and include_pytest %}
+markers = ["browser: drives the page in Chromium and WebKit (tests/test_browser.py)"]
+{%- endif %}
 
 [tool.coverage.run]
 branch = true

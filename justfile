@@ -27,12 +27,12 @@ test-template:
     gen() { uvx copier copy -q --trust --defaults --vcs-ref HEAD "${@:2}" . "$root/$1" 2>/dev/null; }
 
     echo "== every option on"
-    gen on -d include_web=true -d include_web_e2e=false
+    gen on -d include_web=true -d include_web_e2e=true
     (
         cd "$root/on"
         git init -q -b main
-        uv sync --dev -q
-        uv run pre-commit install >/dev/null
+        just setup >/dev/null                            # deps, hooks, browsers, axe
+        test -f tests/vendor/axe.min.js || { echo "setup did not vendor axe"; exit 1; }
         git add -A
         just check-all                                   # on main: every hook, types, tests
         git switch -q -c chore/scaffold

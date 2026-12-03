@@ -1,5 +1,10 @@
 set dotenv-load := true
 set shell := ["bash", "-c"]
+{%- if include_web and include_web_e2e and include_pytest %}
+
+# The accessibility checker the browser tests inject (tests/vendor/axe.min.js)
+axe_version := "4.14.1"
+{%- endif %}
 
 default:
     @just --list
@@ -8,6 +13,64 @@ setup:
     uv sync --dev
 {%- if include_pre_commit %}
     uv run pre-commit install
+{%- endif %}
+{%- if include_web and include_web_e2e and include_pytest %}
+    just browsers
+    @[ -f tests/vendor/axe.min.js ] || just axe-update {{ '{{' }} axe_version {{ '}}' }}
+
+# Playwright's builds are tied to its version: this reruns after every upgrade, and
+# without them the browser tests fail rather than skip.
+# Install the Chromium and WebKit builds the browser tests drive
+browsers:
+    uv run playwright install chromium webkit
+
+# axe-core as a committed file the tests inject, not a wrapper package (the Python ones
+# are single-maintainer): an update is a reviewed diff, never a side effect of a lock.
+# The npm tarball goes into a fresh .downloads/ folder, must be a week old and match
+# npm's sha512, and only axe.min.js and LICENSE are read out of it.
+# Vendor axe-core <version> into tests/vendor
+axe-update version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    mkdir -p .downloads
+    dir=$(mktemp -d ".downloads/axe-core-{{ '{{' }} version {{ '}}' }}-XXXX")
+    uv run --no-project --no-config python -I - "{{ '{{' }} version {{ '}}' }}" "$dir" <<'EOF'
+    import base64
+    import datetime as d
+    import hashlib
+    import json
+    import sys
+    import tarfile
+    import urllib.request
+    from pathlib import Path
+
+    version, folder = sys.argv[1], Path(sys.argv[2])
+
+    def fetch(url):
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return r.read()
+
+    meta = json.loads(fetch("https://registry.npmjs.org/axe-core"))
+    published = d.datetime.fromisoformat(meta["time"][version].replace("Z", "+00:00"))
+    age = (d.datetime.now(d.UTC) - published).days
+    if age < 7:
+        sys.exit(f"axe-core {version} is {age} days old; wait for a week")
+    dist = meta["versions"][version]["dist"]
+    tgz = folder / "axe.tgz"
+    tgz.write_bytes(fetch(dist["tarball"]))
+    got = "sha512-" + base64.b64encode(hashlib.sha512(tgz.read_bytes()).digest()).decode()
+    if got != dist["integrity"]:
+        sys.exit(f"axe-core {version}: integrity mismatch")
+    out = Path("tests/vendor")
+    out.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(tgz) as t:  # read two named members; nothing is extracted
+        axe = t.extractfile("package/axe.min.js").read().decode()
+        license = t.extractfile("package/LICENSE").read()
+    header = f"/* axe-core {version} from {dist['tarball']}, {dist['integrity']} */\n"
+    (out / "axe.min.js").write_text(header + axe.rstrip("\n") + "\n")
+    (out / "axe-core.LICENSE").write_bytes(license)
+    print(f"axe-core {version} vendored into tests/vendor (checked against {dist['integrity']})")
+    EOF
 {%- endif %}
 {% if include_ruff %}
 lint:
@@ -76,6 +139,9 @@ upgrade:
     just _move-cutoff
     uv lock --upgrade
     uv sync --dev
+{%- if include_web and include_web_e2e and include_pytest %}
+    just browsers
+{%- endif %}
 {%- if include_pre_commit %}
     uv run pre-commit autoupdate
     just _hold-young-hooks
