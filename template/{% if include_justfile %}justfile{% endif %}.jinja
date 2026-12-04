@@ -4,6 +4,8 @@ set shell := ["bash", "-c"]
 
 # The accessibility checker the browser tests inject (tests/vendor/axe.min.js)
 axe_version := "4.14.1"
+# Where untrusted downloads land, each in a fresh folder (gitignored)
+downloads := ".downloads"
 {%- endif %}
 
 default:
@@ -26,14 +28,14 @@ browsers:
 
 # axe-core as a committed file the tests inject, not a wrapper package (the Python ones
 # are single-maintainer): an update is a reviewed diff, never a side effect of a lock.
-# The npm tarball goes into a fresh .downloads/ folder, must be a week old and match
+# The npm tarball goes into a fresh folder under `downloads`, must be a week old and match
 # npm's sha512, and only axe.min.js and LICENSE are read out of it.
 # Vendor axe-core <version> into tests/vendor
 axe-update version:
     #!/usr/bin/env bash
     set -euo pipefail
-    mkdir -p .downloads
-    dir=$(mktemp -d ".downloads/axe-core-{{ '{{' }} version {{ '}}' }}-XXXX")
+    mkdir -p "{{ '{{' }} downloads {{ '}}' }}"
+    dir=$(mktemp -d "{{ '{{' }} downloads {{ '}}' }}/axe-core-{{ '{{' }} version {{ '}}' }}-XXXX")
     uv run --no-project --no-config python -I - "{{ '{{' }} version {{ '}}' }}" "$dir" <<'EOF'
     import base64
     import datetime as d
