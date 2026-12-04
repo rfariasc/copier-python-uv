@@ -32,7 +32,7 @@ Actions.
 | Recipe | What it does |
 |---|---|
 | `just check` / `just check-all` | the hooks on staged files / every hook on every file, then types and tests |
-| `just test` | pytest, then diff-cover at 90% on changed lines against `origin/main` (skipped with a note until the first push) |
+| `just test` | pytest, then diff-cover at 90% on the lines changed since `main` (`origin/main` once there is a remote): new code only, so an older codebase never has to catch up. Without a remote the hook runs at every commit, since pre-push never fires; skipped with a note only before the first commit |
 | `just upgrade` | on a clean tracked tree only: upgrades dependencies and hooks, runs `check-all`, and commits **only** `pyproject.toml`, `uv.lock` and `.pre-commit-config.yaml`, every bump listed in the message. Nothing published in the last week gets in: uv's `exclude-newer` date moves to a week ago, and a hook bump to a younger release (or one GitHub gives no date for) is put back |
 | `just outdated` | lists direct dependencies with newer releases; never fails |
 | `just run` | runs the app, then prints an upgrade nudge only when dependencies are outdated (`just _nudge`, reusable in your own entry points) |

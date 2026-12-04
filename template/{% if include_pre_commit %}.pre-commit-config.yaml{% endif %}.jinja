@@ -98,27 +98,35 @@ repos:
 {%- endif %}
 {%- if include_pytest and include_diff_cover %}
 
+      # Tests, then 90% coverage of the lines changed since main (origin/main once there
+      # is one): new code only, so an old untested codebase never has to catch up. Runs on
+      # push; without a remote, push never fires, so it runs on every commit instead
+      # (pre-commit sets PRE_COMMIT_REMOTE_NAME only on push).
       - id: pytest-diff-cover
         name: pytest-diff-cover
-        # diff-cover needs origin/main as its baseline; until the first push it is skipped.
         entry: >-
-          bash -c 'uv run pytest && if git rev-parse --verify --quiet origin/main >/dev/null;
-          then uv run diff-cover coverage.xml --compare-branch origin/main --fail-under=90;
-          else echo "diff-cover skipped: no origin/main yet"; fi'
+          bash -c 'if [ -z "${PRE_COMMIT_REMOTE_NAME:-}" ] && git remote | grep -q .; then exit 0; fi;
+          uv run pytest || exit 1;
+          base=; for b in origin/main main; do git rev-parse --verify --quiet "$b" >/dev/null && { base=$b; break; }; done;
+          if [ -z "$base" ]; then echo "diff-cover skipped: no main branch yet"; exit 0; fi;
+          uv run diff-cover coverage.xml --compare-branch "$base" --fail-under=90'
         language: system
         always_run: true
         pass_filenames: false
-        stages: [pre-push]
+        stages: [pre-commit, pre-push]
 {%- endif %}
 {%- if include_pytest and not include_diff_cover %}
 
+      # On push; without a remote, push never fires, so on every commit instead.
       - id: pytest
         name: pytest
-        entry: uv run pytest
+        entry: >-
+          bash -c 'if [ -z "${PRE_COMMIT_REMOTE_NAME:-}" ] && git remote | grep -q .; then exit 0; fi;
+          uv run pytest'
         language: system
         pass_filenames: false
         always_run: true
-        stages: [pre-push]
+        stages: [pre-commit, pre-push]
 {%- endif %}
 {%- if include_commitizen %}
 

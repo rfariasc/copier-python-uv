@@ -89,16 +89,18 @@ test:
 {%- if include_diff_cover %}
     just _diff-cover
 
-# Skipped, with a note, until the repo has been pushed once: no baseline to diff before.
-# Changed lines need 90% coverage against origin/main
+# Only the lines changed since main count, so an old untested codebase never has to catch
+# up; origin/main once there is a remote. Skipped, with a note, before the first commit.
+# Changed lines need 90% coverage against main
 _diff-cover:
     #!/usr/bin/env bash
     set -euo pipefail
-    if git rev-parse --verify --quiet origin/main >/dev/null; then
-        uv run diff-cover coverage.xml --compare-branch origin/main --fail-under=90
-    else
-        echo "diff-cover skipped: no origin/main to compare against yet"
-    fi
+    base=
+    for b in origin/main main; do
+        git rev-parse --verify --quiet "$b" >/dev/null && { base=$b; break; }
+    done
+    if [ -z "$base" ]; then echo "diff-cover skipped: no main branch yet"; exit 0; fi
+    uv run diff-cover coverage.xml --compare-branch "$base" --fail-under=90
 {%- endif %}
 
 test-fast:
