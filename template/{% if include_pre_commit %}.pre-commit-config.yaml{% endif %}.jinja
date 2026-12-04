@@ -12,6 +12,9 @@ repos:
         stages: [pre-commit]
       - id: check-toml
         stages: [pre-commit]
+      # An update or merge can leave <<<<<<< markers inline; this refuses them.
+      - id: check-merge-conflict
+        stages: [pre-commit]
       - id: end-of-file-fixer
         stages: [pre-commit]
       - id: trailing-whitespace
@@ -54,7 +57,11 @@ repos:
       # so `just outdated` reports a newer release to bump here by hand.
       - id: tsc
         name: tsc --checkJs
-        entry: tsc -p jsconfig.json
+        # TS18003 (no .js files yet, e.g. gates added before the first page) is a pass.
+        entry: >-
+          bash -c 'out=$(tsc -p jsconfig.json 2>&1) && exit 0;
+          [ "$(grep -c "error TS" <<<"$out")" = 1 ] && grep -q TS18003 <<<"$out" && exit 0;
+          printf "%s\n" "$out"; exit 1'
         language: node
         additional_dependencies: ["typescript@7.0.2"]
         types_or: [javascript, json]

@@ -1,0 +1,69 @@
+"""Gates on the gates for the web pages: each tool keeps checking what it is meant to,
+and nothing the Content-Security-Policy would block gets into a page."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _tracked(*patterns: str) -> list[str]:
+    out = subprocess.run(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", *patterns],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    return [p for p in out.split("\0") if p]
+
+
+def test_pages_keep_scripts_styles_and_images_in_files() -> None:
+    # The CSP blocks inline scripts, styles, handlers and data: URLs, so each would
+    # silently not run; lint and types only see real files anyway.
+    inline = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>|<style\b|\sstyle=|\son[a-z]+=", re.I)
+    data_url = re.compile(r"url\(\s*[\"']?data:", re.I)
+    pages = [p for p in _tracked("*.html") if inline.search((ROOT / p).read_text())]
+    styles = [p for p in _tracked("*.css") if data_url.search((ROOT / p).read_text())]
+    assert pages == [] and styles == [], f"move these into files: {pages + styles}"
+
+
+# The directive must be the first statement; only comments and blank lines may precede it.
+STRICT = re.compile(r"""\A(?:\s+|//[^\n]*|/\*.*?\*/)*["']use strict["'];""", re.S)
+
+
+def test_scripts_run_in_strict_mode() -> None:
+    # Classic scripts: the directive is what makes them strict (see biome.json).
+    loose = [p for p in _tracked("src/**.js") if not STRICT.match((ROOT / p).read_text())]
+    assert loose == [], f'start these with "use strict";: {loose}'
+
+
+def test_biome_runs_its_recommended_rules_on_every_js_and_css_file() -> None:
+    # `biome migrate` has written `"preset": "none"`, silently switching every rule off.
+    config = json.loads((ROOT / "biome.json").read_text())
+    assert config["linter"]["rules"]["preset"] == "recommended"
+    assert config["linter"].get("enabled", True) is True
+    includes = config["files"]["includes"]
+    assert includes[:2] == ["**/*.js", "**/*.css"]
+    assert all(i.startswith("!") for i in includes[2:])  # only exclusions after those
+    assert config["linter"]["rules"]["suspicious"]["noRedundantUseStrict"] == "off"
+{%- if include_pre_commit %}
+    hooks = (ROOT / ".pre-commit-config.yaml").read_text()
+    assert "repo: https://github.com/biomejs/pre-commit" in hooks
+    assert "id: biome-check" in hooks
+    assert "args: [--error-on-warnings]" in hooks  # else warnings report but pass
+{%- endif %}
+
+
+def test_tsc_checks_every_js_file_strictly() -> None:
+    config = json.loads((ROOT / "jsconfig.json").read_text())
+    assert config["compilerOptions"]["checkJs"] is True
+    assert config["compilerOptions"]["strict"] is True
+    assert config["include"] == ["**/*.js"]
+{%- if include_pre_commit %}
+    assert "id: tsc" in (ROOT / ".pre-commit-config.yaml").read_text()
+{%- endif %}

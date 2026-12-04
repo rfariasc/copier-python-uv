@@ -328,7 +328,7 @@ release increment="":
 run:
     uv run python -m {{ project_slug }}.main
     @just _nudge
-{%- if include_web %}
+{%- if include_web and include_web_starter %}
 
 # Serve the page on 127.0.0.1 (Ctrl-C stops it)
 serve port="8000":

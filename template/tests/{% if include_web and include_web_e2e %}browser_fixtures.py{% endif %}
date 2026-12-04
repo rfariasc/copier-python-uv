@@ -1,11 +1,11 @@
-"""The page in real engines, Chromium and WebKit: it loads, the button fetches the
-greeting, and it raises no script error, CSP violation or axe-core finding. The builds
-come from `just browsers` and axe from `just axe-update` (`just setup` runs both); a
-missing one fails these tests rather than skipping them."""
+"""Browser fixtures for any page's tests, registered as a pytest plugin in conftest.py:
+`playwright`, one `browser` per engine (Chromium and WebKit, the session's), and
+`watched`, a fresh page that records every script and console error. Tests import only
+`Watched` and `assert_accessible`. The builds come from `just browsers` and axe from
+`just axe-update`; a missing one fails, never skips."""
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,23 +13,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, ConsoleMessage, Page, Playwright, sync_playwright
 
-from {{ project_slug }}.web.server import make_server
-
-pytestmark = pytest.mark.browser
-
 AXE = Path(__file__).resolve().parent / "vendor" / "axe.min.js"
-
-
-@pytest.fixture(scope="module")
-def url() -> Iterator[str]:
-    server = make_server(0)
-    thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{server.server_address[1]}/"
-    finally:
-        server.shutdown()
-        server.server_close()
 
 
 @pytest.fixture(scope="session")
@@ -94,13 +78,3 @@ def assert_accessible(page: Page, allow: tuple[str, ...] = ()) -> None:
         list(allow),
     )
     assert found == []
-
-
-def test_the_page_greets(watched: Watched, url: str) -> None:
-    page = watched.page
-    page.goto(url)
-    assert_accessible(page)
-    page.get_by_role("button", name="Say hello").click()
-    page.get_by_role("status").get_by_text("Hello from {{ project_slug }}!").wait_for()
-    assert_accessible(page)
-    watched.assert_clean()

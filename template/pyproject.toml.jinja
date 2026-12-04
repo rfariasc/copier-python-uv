@@ -85,6 +85,13 @@ select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF"]
 ignore = [
     "E501", # line length: ruff format owns it
 ]
+{%- if include_web and include_web_e2e and include_pytest %}
+
+[tool.ruff.lint.isort]
+# Shared test helpers (tests.browser_fixtures) sort in their own block after the
+# project's imports, whatever the project's name.
+known-local-folder = ["tests"]
+{%- endif %}
 {%- endif %}
 {%- if include_mypy %}
 
