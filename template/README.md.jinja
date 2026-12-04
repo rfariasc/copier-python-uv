@@ -32,7 +32,7 @@ just test         # Run tests
 just check-all    # Every hook on every file, then types and tests
 {% endif -%}
 just run          # Run the project
-{% if include_web -%}
+{% if include_web and include_web_starter -%}
 just serve        # Serve the page on 127.0.0.1:8000
 {% endif -%}
 just upgrade      # Upgrade to releases at least a week old, run the gate, commit (clean tree only)
@@ -56,14 +56,17 @@ uv run python -m {{ project_slug }}.main    # Run the project
 ```
 {%- if include_web %}
 
-## The web page
+## Web pages
 
-`src/{{ project_slug }}/web/` holds the page (`page.html`, `page.css`, `page.js`) and the
-stdlib server that serves it (`just serve`). Every response carries a strict
-Content-Security-Policy (`default-src 'self'`), so scripts, styles and images live in
-files: an inline `<script>`, `<style>`, `style=`, `on…=` or CSS `data:` URL would silently
-not run, and `tests/test_web.py` fails on them. Addresses in the page are relative, so it
-works under any base path.
+Pages are served with a strict Content-Security-Policy (`default-src 'self'`), so
+scripts, styles and images live in files: an inline `<script>`, `<style>`, `style=`,
+`on…=` or CSS `data:` URL would silently not run, and `tests/test_web_gates.py` fails on
+them. Keep addresses relative, so a page works under any base path.
+{%- if include_web_starter %}
+
+`src/{{ project_slug }}/web/` holds a starter page (`page.html`, `page.css`, `page.js`)
+and the stdlib server that serves it with that CSP (`just serve`).
+{%- endif %}
 
 - **Biome** lints and formats the JS and CSS, warnings failing too.
   `noRedundantUseStrict` is off: these are classic scripts, where `"use strict"` is what
@@ -75,8 +78,9 @@ works under any base path.
 - `just outdated` reports newer Biome and TypeScript releases; bump them by hand once a
   week old.
 {%- if include_web_e2e and include_pytest %}
-- **`tests/test_browser.py`** drives the page in Chromium and WebKit with Playwright,
-  failing on any script error, CSP violation or axe-core accessibility finding.
+- **`tests/browser_fixtures.py`** (a pytest plugin) gives every test `browser` (Chromium
+  and WebKit) and `watched` (a page that records script and console errors), plus
+  `assert_accessible` for axe-core;{% if include_web_starter %} `tests/test_browser.py` uses them on the starter.{% else %} drive your pages with them.{% endif %}
   `just setup` installs the browser builds (`just browsers`, rerun by `just upgrade`,
   since they are tied to Playwright's version) and vendors axe into `tests/vendor/`
   (`just axe-update <version>`: a week-old npm release, checked against its sha512).

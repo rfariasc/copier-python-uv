@@ -12,6 +12,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+{%- if include_web and include_web_e2e %}
+
+# The browser fixtures (playwright, browser, watched) for every page's tests.
+pytest_plugins = ["tests.browser_fixtures"]
+{%- endif %}
 
 
 @pytest.fixture(autouse=True)

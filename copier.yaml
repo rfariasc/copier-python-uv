@@ -2,6 +2,9 @@ _subdirectory: template
 _templates_suffix: .jinja
 _exclude:
   - "{% if not include_pytest %}tests{% endif %}"
+# The README is the project's own after the first render: an update never rewrites it.
+_skip_if_exists:
+  - README.md
 
 project_name:
   type: str
@@ -73,11 +76,17 @@ include_justfile:
 
 include_web:
   type: bool
-  help: "Include a web page (HTML, JS, CSS, a stdlib server) gated by Biome and tsc --checkJs, with a strict CSP?"
+  help: "Gate hand-written web pages (HTML, JS, CSS) with Biome, tsc --checkJs and a strict-CSP check?"
   default: false
+
+include_web_starter:
+  type: bool
+  help: "Add a starter page and its server (src/<slug>/web/)? Answer no for a project that already has its own pages and only wants the gates."
+  default: true
+  when: "{{ include_web }}"
 
 include_web_e2e:
   type: bool
-  help: "Drive the page in Chromium and WebKit with Playwright, with axe-core accessibility checks?"
+  help: "Drive the pages in Chromium and WebKit with Playwright, with axe-core accessibility checks?"
   default: true
   when: "{{ include_web and include_pytest }}"

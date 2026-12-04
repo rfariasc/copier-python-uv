@@ -13,8 +13,9 @@ check-render:
     scripts/check-render.sh
 
 # Bugs live in the generated output, not in the template source: this generates three
-# projects from the working tree (every option on, the default-off ones too; only the
-# justfile; every option off)
+# projects from the working tree (every option on, the default-off ones too; the web
+# gates without the starter page, as an existing project adds them; only the justfile;
+# every option off)
 # into a temp dir and runs each one's own gate there, first commit and release included.
 # Generate projects from the working tree and run their gates
 test-template:
@@ -27,7 +28,7 @@ test-template:
     gen() { uvx copier copy -q --trust --defaults --vcs-ref HEAD "${@:2}" . "$root/$1" 2>/dev/null; }
 
     echo "== every option on"
-    gen on -d include_web=true -d include_web_e2e=true
+    gen on -d include_web=true -d include_web_starter=true -d include_web_e2e=true
     (
         cd "$root/on"
         git init -q -b main
@@ -43,6 +44,22 @@ test-template:
         just upgrade
         test -z "$(git status --porcelain --untracked-files=no)" || { echo "upgrade left changes"; exit 1; }
         just outdated
+    )
+
+    echo "== web gates, no starter page"
+    gen web-gates -d include_web=true -d include_web_starter=false -d include_web_e2e=true
+    (
+        cd "$root/web-gates"
+        test ! -e src/my_project/web && test ! -e tests/test_web.py \
+            || { echo "web-gates: the starter page was generated"; exit 1; }
+        test -f tests/browser_fixtures.py && test -f tests/test_web_gates.py \
+            || { echo "web-gates: a gate file is missing"; exit 1; }
+        git init -q -b main
+        just setup >/dev/null
+        git add -A
+        just check-all                                   # tsc with no .js yet must pass
+        git switch -q -c chore/scaffold
+        git commit -q -m "chore: scaffold project"
     )
 
     echo "== only the justfile"
@@ -64,7 +81,7 @@ test-template:
         uv sync -q
         uv run python -m my_project.main
     )
-    for d in on just-only off; do                       # what `copier update` needs
+    for d in on web-gates just-only off; do                       # what `copier update` needs
         grep -q '^_commit: ' "$root/$d/.copier-answers.yml" \
             || { echo "$d: .copier-answers.yml missing or has no _commit"; exit 1; }
     done

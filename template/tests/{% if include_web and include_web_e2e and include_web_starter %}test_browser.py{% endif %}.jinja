@@ -1,0 +1,38 @@
+"""The starter page in real engines, Chromium and WebKit (fixtures: browser_fixtures.py):
+it loads, the button fetches the greeting, and it raises no script error, CSP violation
+or axe-core finding."""
+
+from __future__ import annotations
+
+import threading
+from collections.abc import Iterator
+
+import pytest
+
+from {{ project_slug }}.web.server import make_server
+
+from tests.browser_fixtures import Watched, assert_accessible
+
+pytestmark = pytest.mark.browser
+
+
+@pytest.fixture(scope="module")
+def url() -> Iterator[str]:
+    server = make_server(0)
+    thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_the_page_greets(watched: Watched, url: str) -> None:
+    page = watched.page
+    page.goto(url)
+    assert_accessible(page)
+    page.get_by_role("button", name="Say hello").click()
+    page.get_by_role("status").get_by_text("Hello from {{ project_slug }}!").wait_for()
+    assert_accessible(page)
+    watched.assert_clean()

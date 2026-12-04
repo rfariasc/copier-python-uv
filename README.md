@@ -80,8 +80,9 @@ copier copy /path/to/copier-python-uv my-new-project
 | `include_pre_commit` | bool | true | Include pre-commit hooks |
 | `include_gitleaks` | bool | true | Include Gitleaks secret scanning (requires `include_pre_commit`) |
 | `include_justfile` | bool | true | Include Justfile task runner |
-| `include_web` | bool | false | A page (`src/<slug>/web/`: HTML, JS, CSS, stdlib server) gated by Biome and `tsc --checkJs`, with a strict CSP |
-| `include_web_e2e` | bool | true | Drive the page in Chromium and WebKit with Playwright and axe-core (requires `include_web` and `include_pytest`) |
+| `include_web` | bool | false | Gate hand-written pages: Biome, `tsc --checkJs`, and tests that fail on anything a strict CSP blocks |
+| `include_web_starter` | bool | true | A starter page and its stdlib server in `src/<slug>/web/` (requires `include_web`); answer no in a project with its own pages |
+| `include_web_e2e` | bool | true | Playwright fixtures for Chromium and WebKit with axe-core checks, as a pytest plugin (requires `include_web` and `include_pytest`) |
 
 `project_slug` is automatically derived from `project_name` (lowercased, spaces/hyphens replaced with underscores).
 
@@ -142,15 +143,16 @@ cd my-existing-project
 copier update
 ```
 
-Copier will re-ask any questions whose answers affect the merge, then apply the diff. If there are conflicts between your changes and the template update, Copier writes `.rej` files next to the affected files. Resolve them manually, then delete the `.rej` files:
+Copier will re-ask any questions whose answers affect the merge, then apply the diff. Where your changes and the template's touch the same lines, Copier leaves inline `<<<<<<<` / `>>>>>>>` markers in the file (its default `--conflict inline`); the `check-merge-conflict` hook refuses a commit that still has them:
 
 ```bash
-# Find all rejection files
-find . -name "*.rej"
-
-# After resolving, clean up
-find . -name "*.rej" -delete
+git diff --check          # lists leftover markers
 ```
+
+Where both sides add the same block in different places, there is no marker: the block
+lands twice (a second `[tool.uv]` table, a recipe defined twice). After resolving, render
+a fresh copy with the same answers and diff the files the template owns against it.
+`README.md` is never rewritten by an update (`_skip_if_exists`): it is the project's own.
 
 For this to work, the template repository must have git tags: see *Releasing* below.
 
