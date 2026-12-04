@@ -38,6 +38,17 @@ test-template:
         just check-all                                   # on main: every hook, types, tests
         git switch -q -c chore/scaffold
         git commit -q -m "chore: scaffold project"       # pre-commit + commit-msg hooks
+        git branch -f main                               # diff-cover's baseline from here
+        # No remote: the commit itself gates coverage of the new lines.
+        printf 'def untested() -> int:\n    return 1\n' > src/my_project/extra.py
+        git add -A
+        if git commit -q -m "feat: add untested code" >/dev/null 2>&1; then
+            echo "expected the commit to refuse uncovered new lines"; exit 1
+        fi
+        # With a remote, the commit leaves the gate to the push.
+        git remote add origin "$root/nowhere.git"
+        git commit -q -m "feat: add untested code" >/dev/null
+        git reset -q --hard HEAD~1 && git remote remove origin
         uv run pre-commit run --hook-stage pre-push --all-files
         just release patch                               # no remote: tags locally
         test "$(git tag)" = "v0.1.1" || { echo "expected one tag v0.1.1, got: $(git tag)"; exit 1; }
